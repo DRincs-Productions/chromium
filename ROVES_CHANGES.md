@@ -68,6 +68,51 @@ Commit: `DEPS: skip test and benchmark checkouts for Roves`
   frame_rate 14 MB, crossbench 11 MB) and a faster `gclient sync`. No effect on
   the shipped binaries.
 
+### 2. DEPS: drop test and CI infrastructure
+
+Commit: `DEPS: drop test and CI infrastructure for Roves`
+
+Removed 48 entries (all platforms): the Chrome updater and enterprise
+companion test binaries (`third_party/updater/*`,
+`third_party/enterprise_companion/*`), Google CI tools (`tools/luci-go`,
+`tools/resultdb`, `tools/skia_goldctl/*`), conformance suites
+(`third_party/webgl/src`, `third_party/webgpu-cts/src`), test/fuzz data
+(`base/tracing/test/data`, `third_party/opus/tests/resources`,
+`testing/libfuzzer/fuzzers/wasm_corpus`, `third_party/domato/src`,
+`third_party/test_fonts/test_fonts`, `third_party/hunspell_dictionaries`,
+`tools/perf/page_sets/maps_perf_test/dataset`), `third_party/webdriver/pylib`,
+`third_party/js_code_coverage/node_modules`, `third_party/apache-windows-arm64`
+and `docs/website`.
+
+- **How they were chosen** (Windows x64, `Release_GN_x64`):
+  1. `ninja -t inputs libcef chrome_elf cefsimple` (184448 inputs): no file
+     under these entries is a build input.
+  2. `gn desc //cef:libcef deps --all` and `//cef:cefsimple` (19011 targets):
+     no `-I` include dir or source of those targets points into them (this
+     catches header-only and `#include`d libraries that step 1 misses, e.g.
+     `sqlite/src`, `fast_float`, `fp16`, which are therefore kept).
+  3. `git grep` outside tests: no non-test code references them.
+  Only platform-independent test/CI entries were taken. Linux/macOS build
+  tools (`cpython3/linux-amd64`, `node/linux`, `typescript/linux-amd64`,
+  `libc++abi`, `libunwind`, …) were kept because they cannot be checked from
+  Windows.
+- **Checked:** `DEPS` parses (395 deps, 61 hooks). With the 30 entries present
+  on Windows moved out of the tree, `gn gen out/Release_GN_x64` still succeeds
+  (34122 targets, same as before).
+- **Effect:** ~1.06 GB less checkout on Windows. No effect on the binaries.
+- **Not committed:** CEF's own `tarball_deps.patch` edits `DEPS` (5 lines,
+  `not source_tarball`); they were kept out of this commit.
+
+## Candidates still under review
+
+- Not compiled for CEF on Windows, but kept until Linux/macOS are checked:
+  `third_party/openh264/src` (WebRTC H.264 encoder), `third_party/nearby/src`,
+  `third_party/readability/src`, `third_party/nlohmann_json/src`,
+  `third_party/spirv-cross/src`.
+- Uncertain, kept: `third_party/screen-ai/*` (OCR/accessibility component),
+  `third_party/breakpad`, `third_party/oak`, `third_party/chromium-bidi`,
+  `third_party/llvm-libclang` (may be needed by Rust bindgen).
+
 ## Local build environment (Windows, not part of the branch)
 
 How `gn gen` was run on the development PC; nothing here is committed.
