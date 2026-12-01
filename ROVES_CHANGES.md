@@ -59,13 +59,29 @@ Commit: `DEPS: skip test and benchmark checkouts for Roves`
   which a CEF build never compiles. `third_party/catapult` was kept on purpose:
   25 build files reference its targets.
 - **Checked:** `DEPS` parses with depot_tools `gclient_eval` (443 deps, 61
-  hooks). A full `gclient sync` + `gn gen` of the CEF configuration is still to
-  be run.
-- **Effect:** at least ~2.8 GB less checkout on disk (meet_effects 600 MB,
-  JetStream 725 MB, Speedometer 419 MB, perl 617 MB, webvr_info 185 MB,
-  crossbench-web-tests 151 MB, others ~70 MB; webpagereplay and apache-win32
-  not yet measured) and a faster `gclient sync`. No effect on the shipped
-  binaries.
+  hooks). With all 116 CEF patches applied (0 failed), CEF's
+  `tools/gclient_hook.py` runs `gn gen` successfully for `Debug_GN_x64`
+  (34117 targets) and `Release_GN_x64` (34122 targets).
+- **Effect:** ~3.0 GB less checkout on disk (JetStream 725 MB, perl 617 MB,
+  meet_effects 609 MB, Speedometer 419 MB, webpagereplay ~229 MB, webvr_info
+  185 MB, crossbench-web-tests 151 MB, canvas_bench 39 MB, apache-win32 18 MB,
+  frame_rate 14 MB, crossbench 11 MB) and a faster `gclient sync`. No effect on
+  the shipped binaries.
+
+## Local build environment (Windows, not part of the branch)
+
+How `gn gen` was run on the development PC; nothing here is committed.
+
+- `DEPOT_TOOLS_WIN_TOOLCHAIN=0` (no Google-internal toolchain).
+- `vs2026_install=C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools`:
+  `build/vs_toolchain.py` only looks for VS 2026 under `%ProgramFiles%`.
+- Chromium 154 hard-codes Windows SDK `10.0.28000.0` (`SDK_VERSION` in
+  `build/vs_toolchain.py` and `build/toolchain/win/setup_toolchain.py`). The PC
+  has `10.0.26100.0`, so for `gn gen` only both constants were switched locally
+  (marked `ROVES-LOCAL-TEMP`, never committed). Compiling needs SDK 10.0.28000.
+- x86 configs fail (`Debuggers\x86\dbghelp.dll` missing); Roves ships x64 only.
+- `cef_create_projects.bat` is not found when started from this agent's shell;
+  run `python3 tools\gclient_hook.py` from `src\cef` instead.
 
 ## Next candidates (not done yet)
 
