@@ -103,6 +103,8 @@ DevTools UI, sync, …) is removed.
 
 ## Delegate to the Roves player
 
+Full proposal, including the single-document (no tabs) items: `ROVES_DELEGATION.md`.
+
 Rule (user decision 2026-12-02, see `cef/AGENTS.md`): work can move from
 Chromium to the Roves player when graphics and audio performance are not
 affected; the web API the game sees stays the same. Candidates, best first:
@@ -116,7 +118,7 @@ affected; the web API the game sees stays the same. Candidates, best first:
 | Screen sharing picker (`getDisplayMedia`) | denied | `CefPermissionHandler` media access: the player picks the source (e.g. the game window) | none (handler) | picker UI, if it is compiled in |
 | Gamepad | Chromium's own backends (XInput, Windows.Gaming.Input, RawInput, GameController/IOKit, evdev) | SDL3 gamepads (more controllers and mappings, console ports) | yes: a data fetcher fed by the embedder in `device/gamepad`; CEF has no API | per-platform gamepad backends |
 | Clipboard | Chromium's per-platform `ui/base/clipboard` | SDL3 clipboard | yes: hook; low priority | per-platform clipboard code (consoles only) |
-| Notifications | denied | OS notifications or Steam from the player | to check: CEF has no notification handler | platform notification bridges |
+| Notifications | denied | passed to Roves and shown inside the game (user decision 2026-12-02); later also Steam or OS notifications when available | none: page shim + `roves-api` (CEF has no notification handler) | notification service and platform bridges |
 | LAN discovery (see "mDNS") | off | host API + Rust mDNS crate | none for discovery | — |
 
 Stay in Chromium (performance or correctness): GPU process, compositor,
@@ -128,3 +130,13 @@ For each item: check the CEF handler or design the minimal hook, implement the
 player side, measure (input latency and frame times when input is involved),
 then switch off or remove the Chromium code and record it in
 `ROVES_CHANGES.md`.
+
+## Notifications through Steam or the OS
+
+- **Now (planned):** notifications are passed to Roves and drawn inside the
+  game (`ROVES_DELEGATION.md`, item 4).
+- **Later:** when the game runs on Steam, or the OS offers notifications, the
+  player may also show them there (Steam overlay, Windows toasts, macOS
+  `UNUserNotificationCenter`, Linux `org.freedesktop.Notifications`), e.g. while
+  the window is minimised. Check maintained Rust crates (`notify-rust`,
+  steamworks-rs) and let the game choose.
