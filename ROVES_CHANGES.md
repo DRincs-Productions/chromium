@@ -14,6 +14,22 @@ Chromium through CEF and the Rust bindings of
   exact diff is in git history. To move to a new Chromium/CEF version, rebase
   this branch onto the new tag and update this file.
 
+## Rule for what goes (user decision, 2026-12-02)
+
+Roves is a window that only shows what the page renders. A game must be able to
+do anything a web page can do in Chrome (all web platform APIs stay, even if no
+game uses them today), but nothing of the browser application is kept: no
+browser UI, PDF viewer, printing, bookmarks, DevTools UI, sync, extensions.
+
+Decisions taken:
+
+| Topic | Decision |
+|---|---|
+| PDF viewer and printing (incl. `window.print()`) | removed, with the extension system that comes with them |
+| Widevine/EME (DRM video) | removed |
+| Languages and browser UI strings | removed; only the `en-US` fallback Chromium needs to start |
+| H.264/AAC, WebXR, mDNS, languages, error API | postponed, see `TODO.md` |
+
 ## What Roves needs (do not remove)
 
 Collected from `support/cef-windows-player` in the Roves repository.
