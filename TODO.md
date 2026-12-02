@@ -103,7 +103,10 @@ DevTools UI, sync, …) is removed.
 
 ## Delegate to the Roves player
 
-Full proposal, including the single-document (no tabs) items: `ROVES_DELEGATION.md`.
+Roves runs one game document per window. The document can have many routes
+(History API, `#` fragments); those are same-document navigations and stay
+fully supported. "No navigation" below means only full navigations that would
+replace the document, which the player already blocks.
 
 Rule (user decision 2026-12-02, see `cef/AGENTS.md`): work can move from
 Chromium to the Roves player when graphics and audio performance are not
@@ -120,6 +123,11 @@ affected; the web API the game sees stays the same. Candidates, best first:
 | Clipboard | Chromium's per-platform `ui/base/clipboard` | SDL3 clipboard | yes: hook; low priority | per-platform clipboard code (consoles only) |
 | Notifications | denied | passed to Roves and shown inside the game (user decision 2026-12-02); later also Steam or OS notifications when available | none: page shim + `roves-api` (CEF has no notification handler) | notification service and platform bridges |
 | LAN discovery (see "mDNS") | off | host API + Rust mDNS crate | none for discovery | — |
+| Spare renderer (`kSpareRendererForSitePerProcess`) | a process kept warm for a full navigation that never comes | `--disable-features` in the player (`app.rs`), measure RAM | none | — |
+| Back/forward cache (`kBackForwardCache`) | keeps old documents across full navigations (routes do not use it) | `--disable-back-forward-cache` | none | possibly the bfcache code |
+| Prerender/prefetch (Speculation Rules, `kPrerender2`) | would prerender a new document that the player blocks: a second renderer, wasted CPU/GPU | disable the feature | none | possibly prerender code |
+| Picture-in-Picture (document and video) | opens a second window | keep `DocumentPictureInPictureAPI` off; decide on video PiP | none | — |
+| Tab lifecycle (discarding, freezing, memory saver), tab strip, session restore, Chrome-style CEF windows | one page, no tabs, Alloy-style windowless only | — | GN args or code removal (Chrome style: large CEF change, size it first) | `chrome/browser/resource_coordinator`, `libcef/browser/chrome/views`, … |
 
 Stay in Chromium (performance or correctness): GPU process, compositor,
 Skia/Graphite, Dawn, ANGLE, video decode, audio output, V8/Blink, input event
