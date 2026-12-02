@@ -185,6 +185,20 @@ CEF fork `35f816f63`: `enable_webui_generate_code_cache=false`.
 - **Measured:** `ninja -t inputs libcef` 182725 → 182316 (409 fewer).
 - **Checked:** `gn gen` of the x64 configs through `tools/gclient_hook.py`.
 
+### 4c. GN args: no Vulkan validation layers
+
+CEF fork `3a3a6d25e`: `dawn_enable_vulkan_validation_layers=false`,
+`angle_enable_vulkan_validation_layers=false`.
+
+- **Why:** debug tools. Dawn loads `VkLayer_khronos_validation` only with
+  `--enable-dawn-backend-validation` (`dawn/native/vulkan/BackendVk.cpp`);
+  ANGLE only with its debug layers, which are on with DCHECKs (non-official
+  builds). A normal run never loads them: rendering is unchanged on every
+  platform (user requirement).
+- **Measured:** `ninja -t inputs libcef` 182316 → 181786 (530 fewer; no
+  `vulkan-validation-layers` input left).
+- **Checked:** `gn gen --root-target=//cef:libcef`.
+
 ### 5. LASTCHANGE from a shallow checkout of the fork
 
 Commit: `build: fall back to HEAD in lastchange.py without Change-Id commits`

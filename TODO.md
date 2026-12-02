@@ -148,3 +148,68 @@ then switch off or remove the Chromium code and record it in
   `UNUserNotificationCenter`, Linux `org.freedesktop.Notifications`), e.g. while
   the window is minimised. Check maintained Rust crates (`notify-rust`,
   steamworks-rs) and let the game choose.
+
+## More to remove (analysis of libcef sources, 2026-12-02)
+
+Counts are source files in `ninja -t inputs libcef`. Each needs code changes
+unless noted. User decisions (2026-12-02):
+
+- **Chrome-style browser UI** (`chrome/browser/ui`: tabs, toolbar, omnibox,
+  window frame, side panels, settings WebUI; ~2,300). Roves uses only
+  Alloy-style windowless rendering, but CEF asserts `toolkit_views`, so this
+  is a large CEF change. **Constraint (user):** how Roves shows the game's
+  HTML must not change. Watch the parts of `chrome/browser/ui` that reach page
+  content: Chrome's color mixers (`ColorProvider`, used by form controls),
+  native theme, scrollbars, the `<select>` popup. **Check:** screenshots of
+  the player fixture and visual-novel-template pixel-identical before and
+  after; anything that changes a pixel stays.
+- **Internal tools** (approved): `ui_devtools`,
+  `feature_engagement`/`user_education` (help bubbles), `dom_distiller`
+  (reader mode), `offline_pages` (~200; `enable_offline_pages` is already
+  off on desktop, only shared parts compile). The **task manager stays**: it
+  backs CEF's public `CefTaskManager` API (`libcef/browser/task_manager_impl.cc`),
+  and Roves now reads it for the MCP tool `get_processes`. **Constraint (user):** the Roves MCP
+  bridge must keep every capability. It uses CDP (`Runtime.evaluate`,
+  `Runtime.callFunctionOn`, `Page.captureScreenshot`) plus input through
+  welding; none of these tools is involved. Keep the CDP backend
+  (`content/browser/devtools`, `chrome/browser/devtools` protocol handlers);
+  only the DevTools UI goes. See "Expose more to the MCP bridge".
+- Others, not decided yet: Gemini/browser AI (`glic`, `actor`,
+  `contextual_tasks`, `contextual_cueing`, `context_hub`, `indigo`; ~350),
+  autofill/passwords/payments UI (~800), sync/sign-in/history/bookmarks/tab
+  groups/collaboration/commerce (~650), enterprise and policy (~600; CEF
+  uses policies for some settings), metrics/UKM/segmentation (~400), Safe
+  Browsing (~280), component updater/`update_client`/`zucchini` (~100), web
+  apps and Chrome apps (~350), Cast (`media_router`, `openscreen`; ~150;
+  check the Presentation API), Ink (84, PDF annotations).
+
+## Expose more to the MCP bridge (Roves player)
+
+Removing the internal tools must not reduce what an AI can inspect through
+Roves; where Chromium already has the data, expose it through CDP instead:
+
+- per-process CPU and memory: **done** in the Roves player, MCP tool
+  `get_processes` through `CefTaskManager` (`processes.rs`);
+- page metrics: `Performance.getMetrics` (JS heap, DOM nodes, layouts,
+  script time), `Runtime.getHeapUsage`;
+- the HTML/DOM: `DOMSnapshot.captureSnapshot` or `DOM.getDocument` (the
+  bridge's `page_snapshot` already returns visible text and controls);
+- console and network: `Runtime.consoleAPICalled`/`Log`, `Network` events;
+- frame timing: `Tracing` categories for compositor frames, to compare with
+  the player's own P95/P99.
+Implement in the player's MCP bridge (`mcp.rs`, `mcp_rules.rs`) and document
+in the `roves-diagnostics`/`roves-playtest` skills and the wiki.
+
+## Delegate to the Roves player: more candidates (2026-12-02)
+
+- Downloads (`<a download>`, files the game generates): the player asks where
+  to save with SDL3's save dialog (CEF download handler, already wired); then
+  Chrome's download UI can go.
+- Device choosers (WebUSB, WebHID, Web Serial, Bluetooth): Chrome's chooser UI
+  cannot appear windowless; check for a CEF hook, else a small Chromium hook;
+  the player lists the devices.
+- Payment Request: Chrome's sheet cannot appear; route to Roves/Steam or keep
+  unsupported.
+- Web Speech recognition: Google service removed; later a local engine
+  through Roves.
+- WebAuthn, FedCM: their Chrome UI cannot appear; remove the UI, keep the APIs.
