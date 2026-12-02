@@ -40,6 +40,12 @@ DevTools UI, sync, …) is removed.
 - **To check:** whether multiplayer WebRTC games on the same LAN still connect
   without it, and what is exposed instead (local IPs or no host candidates).
   Code involved: `net/dns/mdns_*`, `services/network/mdns_responder.cc`.
+- **Roves instead?** Only in part. The `.local` names live inside WebRTC and the
+  network service; CEF has no handler for them, so the player cannot take
+  that over without a Chromium hook. What the player can offer is LAN
+  discovery for games (find other players on the network) through the host
+  API, with a maintained Rust crate (e.g. `mdns-sd`); games then connect with
+  WebRTC or WebSocket. See "Delegate to the Roves player".
 
 ## Languages
 
@@ -66,3 +72,66 @@ DevTools UI, sync, …) is removed.
   `CefLoadHandler::OnLoadError`, `CefRequestHandler::OnRenderProcessTerminated`,
   console messages). Also how the Roves host API (`/__roves/`) and `roves-api`
   would expose them to the game.
+
+## Precompile the game's Graphite pipelines from recorded keys
+
+- **Now:** not implemented. On a launch with a cold GPU cache the first use of
+  a screen compiles its Graphite pipelines and freezes a frame (Roves player
+  README, "First-use GPU stalls and first-launch preparation": 100-133 ms on the
+  visual-novel-template settings dialog, NVIDIA, after the faster-compile
+  switch). A Chromium trace shows raster tasks waiting for pipelines such as
+  `TessellateStrokesRenderStep ... AnalyticClip` (stroked SVG icons in a
+  rounded clip, 4x MSAA tile) and `BitmapTextRenderStep ... AnalyticClip`.
+  Drawing guessed content (the game's CSS effects, generic primitives) in a
+  hidden browser did not match the pipeline keys reliably; only drawing the
+  real screen (`prepare()` in `@drincs/roves-api/startup`) did.
+- **Why open (user decision 2026-12-02: first concrete feature of the fork,
+  next to the size reduction):** Skia already has the exact mechanism, unused
+  by Chromium for embedders: `skgpu::graphite::ContextOptions::
+  fPipelineCachingCallback` hands a serialized, GPU-independent key for every
+  pipeline Graphite adds (versioned with Skia, so tied to the CEF build), and
+  `PrecompileContext::precompile(sk_sp<SkData>)` recreates that pipeline
+  without drawing. Chromium already makes a `PrecompileContext`
+  (`GraphiteSharedContext::makePrecompileContext`) and runs its own
+  best-effort precompilation (`gpu/command_buffer/service/graphite_precompile.cc`).
+- **To check / design:**
+  1. Record mode: a switch that sets the callback in
+     `shared_context_state.cc` and gets the serialized keys out of the
+     sandboxed GPU process (IPC to the browser, or a file opened before the
+     sandbox locks down), e.g. while the developer or CI (MCP playtest) plays
+     the game's screens.
+  2. Package: roves-cli stores the keys next to the game (e.g.
+     `game/roves-pipelines.bin`) with the CEF version they belong to.
+  3. Play mode: on a cold cache (the player's `gpu_cache_cold`) pass the keys
+     to the GPU process and precompile them on background threads, like
+     `graphite_precompile.cc`; skip keys whose Skia version does not match.
+  4. Measure against `prepare()` on the same scene (first open, P95/P99,
+     startup time), and keep `prepare()` for the game's own JS warmup.
+
+## Delegate to the Roves player
+
+Rule (user decision 2026-12-02, see `cef/AGENTS.md`): work can move from
+Chromium to the Roves player when graphics and audio performance are not
+affected; the web API the game sees stays the same. Candidates, best first:
+
+| Job | Today | Roves would use | Chromium change needed | What Chromium could drop |
+|---|---|---|---|---|
+| File pickers (`<input type=file>`, `showOpenFilePicker`/`showSaveFilePicker`) | Chromium's native dialogs | `CefDialogHandler::OnFileDialog` + SDL3 file dialogs | none (handler) | per-platform `ui/shell_dialogs` code |
+| `alert`/`confirm`/`prompt`, `beforeunload` | Chromium dialog UI | `CefJSDialogHandler`, drawn by the player or `SDL_ShowMessageBox` | none (handler) | dialog UI and its strings (see "Languages") |
+| Load/network errors, renderer crash | Chromium error pages | `CefLoadHandler::OnLoadError`, `OnRenderProcessTerminated` | none (handler) | net error page resources and strings |
+| Accessibility | in windowless rendering Chromium has no native window, so screen readers get nothing | `CefAccessibilityHandler` tree → AccessKit (maintained Rust crate) | none (handler); later maybe the platform bridges | possibly `ui/accessibility/platform/*` bridges (to check) |
+| Screen sharing picker (`getDisplayMedia`) | denied | `CefPermissionHandler` media access: the player picks the source (e.g. the game window) | none (handler) | picker UI, if it is compiled in |
+| Gamepad | Chromium's own backends (XInput, Windows.Gaming.Input, RawInput, GameController/IOKit, evdev) | SDL3 gamepads (more controllers and mappings, console ports) | yes: a data fetcher fed by the embedder in `device/gamepad`; CEF has no API | per-platform gamepad backends |
+| Clipboard | Chromium's per-platform `ui/base/clipboard` | SDL3 clipboard | yes: hook; low priority | per-platform clipboard code (consoles only) |
+| Notifications | denied | OS notifications or Steam from the player | to check: CEF has no notification handler | platform notification bridges |
+| LAN discovery (see "mDNS") | off | host API + Rust mDNS crate | none for discovery | — |
+
+Stay in Chromium (performance or correctness): GPU process, compositor,
+Skia/Graphite, Dawn, ANGLE, video decode, audio output, V8/Blink, input event
+dispatch (the player already feeds SDL3 events through CEF), page networking,
+storage, fonts.
+
+For each item: check the CEF handler or design the minimal hook, implement the
+player side, measure (input latency and frame times when input is involved),
+then switch off or remove the Chromium code and record it in
+`ROVES_CHANGES.md`.
