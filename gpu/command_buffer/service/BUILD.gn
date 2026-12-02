@@ -222,6 +222,8 @@ target(link_target_type, "gles2_sources") {
     "raster_decoder.h",
     "renderbuffer_manager.cc",
     "renderbuffer_manager.h",
+    "roves_pipeline_keys.cc",
+    "roves_pipeline_keys.h",
     "sampler_manager.cc",
     "sampler_manager.h",
     "scheduler_sequence.cc",

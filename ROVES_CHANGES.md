@@ -193,6 +193,62 @@ Commit: `build: fall back to HEAD in lastchange.py without Change-Id commits`
   `0000000000000000000000000000000000000000`; the fixed one prints the HEAD
   hash and its commit time.
 
+### 6. Graphite pipeline keys: record, then precompile on a cold cache
+
+Commit: `gpu: record and precompile Graphite pipeline keys for Roves`
+
+The first feature the fork adds rather than removes (user decision
+2026-12-02). On a launch with a cold GPU cache, the first use of a screen
+compiles its Graphite pipelines and freezes a frame (100-133 ms when the
+visual-novel-template settings dialog opens; a trace shows raster tasks
+waiting for `TessellateStrokesRenderStep ... AnalyticClip`, i.e. stroked SVG
+icons in a rounded clip with 4x MSAA, and `BitmapTextRenderStep ...
+AnalyticClip`). A pipeline key holds more than its label, so drawing guessed
+content in a hidden page did not reproduce it (Roves player README).
+
+- **What:** two GPU process switches, copied from the browser command line by
+  `GpuProcessHost` like the other GPU switches:
+  - `--roves-record-pipeline-keys=<file>` sets
+    `skgpu::graphite::ContextOptions::fPipelineCachingCallback` and appends
+    the serialized key of every new pipeline to the file (each key once;
+    written on a thread-pool sequence, never on the drawing threads);
+  - `--roves-precompile-pipeline-keys=<file>` reads the keys and, as soon as
+    the Graphite context exists, recreates them with
+    `PrecompileContext::precompile()` on up to 4 `USER_VISIBLE` thread-pool
+    tasks (one `PrecompileContext` each), logging
+    `Roves: precompiled <n> of <total> Graphite pipelines in <ms> ms`.
+- **Files:** new `gpu/command_buffer/service/roves_pipeline_keys.{h,cc}`
+  (listed in `gles2_sources`); additions to `gpu_switches.{h,cc}`,
+  `gpu_init.cc` (reads the files at the start of `InitializeAndStartSandbox`),
+  `shared_context_state.cc` (`InitializeGraphite`) and the switch list of
+  `content/browser/gpu/gpu_process_host.cc`. **Skia is not modified**: both
+  hooks are public Skia API (`include/gpu/graphite/ContextOptions.h`,
+  `PrecompileContext.h`). No existing Chromium or CEF API changes; without
+  the switches nothing runs.
+- **File format:** `RVPK`, format version 1 (uint32 LE), then
+  `uint32 LE size + key bytes` per key. Keys are Skia's own serialization and
+  are versioned by Skia: a key from another Skia version fails to precompile
+  and is skipped, so a file must be recorded again for each CEF update. The
+  recorder rewrites the file with its valid keys at start, which drops a key
+  cut short by a killed process.
+- **Sandbox:** the files are opened before the GPU sandbox starts. Reading
+  works there on Windows and Linux. On Windows the GPU process already runs
+  at low integrity, so it cannot create or write a file in the user's folders:
+  recording needs `--disable-gpu-sandbox` (an existing switch; recording is a
+  developer tool, never used by a shipped game). On macOS the seatbelt is
+  applied at process start, so both files need a sandbox rule or an IPC path:
+  not done yet.
+- **Why not Chromium's own precompilation:** `graphite_precompile.cc` compiles
+  a fixed list of Chrome's common pipelines (`--enable-skia-graphite-precompilation`);
+  it cannot know a game's combinations of clip, MSAA and render step. The
+  recorded keys are exact.
+- **Checked:** the code was checked against the Skia/base APIs of this
+  revision by reading them. **Not compiled yet**: the GitHub-hosted verify
+  (`roves-verify.yml`) was busy with another run; compile
+  `gpu/command_buffer/service:gles2_sources`, `gpu/ipc/service` and
+  `content/browser` there next. Then measure on the Roves player (cold cache,
+  first open of the settings dialog, against `prepare()`).
+
 ## Candidates still under review
 
 - Not compiled for CEF on Windows, but kept until Linux/macOS are checked:

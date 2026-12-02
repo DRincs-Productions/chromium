@@ -75,38 +75,31 @@ DevTools UI, sync, …) is removed.
 
 ## Precompile the game's Graphite pipelines from recorded keys
 
-- **Now:** not implemented. On a launch with a cold GPU cache the first use of
-  a screen compiles its Graphite pipelines and freezes a frame (Roves player
-  README, "First-use GPU stalls and first-launch preparation": 100-133 ms on the
-  visual-novel-template settings dialog, NVIDIA, after the faster-compile
-  switch). A Chromium trace shows raster tasks waiting for pipelines such as
-  `TessellateStrokesRenderStep ... AnalyticClip` (stroked SVG icons in a
-  rounded clip, 4x MSAA tile) and `BitmapTextRenderStep ... AnalyticClip`.
-  Drawing guessed content (the game's CSS effects, generic primitives) in a
-  hidden browser did not match the pipeline keys reliably; only drawing the
-  real screen (`prepare()` in `@drincs/roves-api/startup`) did.
-- **Why open (user decision 2026-12-02: first concrete feature of the fork,
-  next to the size reduction):** Skia already has the exact mechanism, unused
-  by Chromium for embedders: `skgpu::graphite::ContextOptions::
-  fPipelineCachingCallback` hands a serialized, GPU-independent key for every
-  pipeline Graphite adds (versioned with Skia, so tied to the CEF build), and
-  `PrecompileContext::precompile(sk_sp<SkData>)` recreates that pipeline
-  without drawing. Chromium already makes a `PrecompileContext`
-  (`GraphiteSharedContext::makePrecompileContext`) and runs its own
-  best-effort precompilation (`gpu/command_buffer/service/graphite_precompile.cc`).
-- **To check / design:**
-  1. Record mode: a switch that sets the callback in
-     `shared_context_state.cc` and gets the serialized keys out of the
-     sandboxed GPU process (IPC to the browser, or a file opened before the
-     sandbox locks down), e.g. while the developer or CI (MCP playtest) plays
-     the game's screens.
-  2. Package: roves-cli stores the keys next to the game (e.g.
-     `game/roves-pipelines.bin`) with the CEF version they belong to.
-  3. Play mode: on a cold cache (the player's `gpu_cache_cold`) pass the keys
-     to the GPU process and precompile them on background threads, like
-     `graphite_precompile.cc`; skip keys whose Skia version does not match.
-  4. Measure against `prepare()` on the same scene (first open, P95/P99,
-     startup time), and keep `prepare()` for the game's own JS warmup.
+- **Now:** recording and precompilation are in the GPU process
+  (`ROVES_CHANGES.md`, change 6: `--roves-record-pipeline-keys`,
+  `--roves-precompile-pipeline-keys`), not yet compiled or measured.
+- **Next:**
+  1. Compile it with `roves-verify.yml`, then build a full libcef.
+  2. Roves player: pass `--roves-precompile-pipeline-keys=<game>/roves-pipelines.bin`
+     when the package has one; a record mode that adds
+     `--roves-record-pipeline-keys` and `--disable-gpu-sandbox`, used by the
+     developer or by the CI MCP playtest while it walks the game's screens.
+  3. roves-cli: put the recorded file in the package (`game/roves-pipelines.bin`)
+     with the CEF version it belongs to; drop it when the version differs.
+  4. A baseline set shipped with the player, recorded by us for each CEF
+     version on the template and typical shadcn/Tailwind screens, so a game
+     without its own keys still gets the common UI pipelines.
+  5. Measure against `prepare()` on the same scene (first open, P95/P99,
+     startup time); keep `prepare()` for the game's own JS warmup.
+  6. macOS: the GPU seatbelt is applied at process start, so reading the file
+     needs a sandbox rule or an IPC path from the browser.
+- **Also to measure (no fork needed):** Chromium's existing
+  `SkiaGraphiteSmallPathAtlas` feature with `min_path_size_for_msaa` draws
+  paths smaller than that size through a path atlas instead of tessellation
+  with MSAA, which would remove the slowest pipeline family seen in the trace
+  (stroked icons, 45-73 ms) for every game. The cost is CPU rasterization of
+  small paths. Try it on the player with
+  `--enable-features=SkiaGraphiteSmallPathAtlas:min_path_size_for_msaa/<px>`.
 
 ## Delegate to the Roves player
 

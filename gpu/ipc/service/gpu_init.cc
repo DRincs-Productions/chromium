@@ -30,6 +30,7 @@
 #include "components/crash/core/common/crash_key.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/command_buffer/service/gpu_switches.h"
+#include "gpu/command_buffer/service/roves_pipeline_keys.h"
 #include "gpu/config/gpu_driver_bug_list.h"
 #include "gpu/config/gpu_driver_bug_workaround_type.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
@@ -374,6 +375,10 @@ bool GpuInit::InitializeAndStartSandbox(base::CommandLine* command_line,
   LOG(WARNING) << "Starting gpu initialization.";
 #endif  //  BUILDFLAG(IS_CHROMEOS)
   gpu_preferences_ = gpu_preferences;
+
+  // Roves: open the Graphite pipeline key files while the sandbox still allows
+  // it (Windows and Linux; on macOS the seatbelt is already applied).
+  roves::PipelineKeysPreSandboxStartup(*command_line);
 
   // Record the number of recent GPU process crashes as a crash key so that it
   // is included in crash reports if this GPU process terminates unexpectedly.

@@ -32,6 +32,7 @@
 #include "gpu/command_buffer/service/graphite_cache_controller.h"
 #include "gpu/command_buffer/service/graphite_image_provider.h"
 #include "gpu/command_buffer/service/graphite_precompile.h"
+#include "gpu/command_buffer/service/roves_pipeline_keys.h"
 #include "gpu/command_buffer/service/service_transfer_cache.h"
 #include "gpu/command_buffer/service/service_utils.h"
 #include "gpu/command_buffer/service/skia_utils.h"
@@ -599,8 +600,9 @@ bool SharedContextState::InitializeGraphite(
     const GpuPreferences& gpu_preferences,
     const GpuDriverBugWorkarounds& workarounds,
     GpuProcessShmCount* use_shader_cache_shm_count) {
-  const skgpu::graphite::ContextOptions context_options =
+  skgpu::graphite::ContextOptions context_options =
       GetDefaultGraphiteContextOptions(workarounds);
+  roves::ConfigurePipelineKeyRecording(context_options);
 
   gpu::GraphiteSharedContext* graphite_shared_context = nullptr;
 
@@ -619,6 +621,8 @@ bool SharedContextState::InitializeGraphite(
     LOG(ERROR) << "Skia Graphite disabled: Graphite Context creation failed.";
     return false;
   }
+
+  roves::StartPipelineKeyPrecompilation(graphite_shared_context);
 
   if (gpu_preferences.perform_graphite_precompilation) {
     InitiatePrecompilation(graphite_shared_context);

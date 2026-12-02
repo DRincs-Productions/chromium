@@ -69,4 +69,12 @@ const char kVulkanImplementationNameSwiftshader[] = "swiftshader";
 // used for present render result on screen.
 const char kDisableVulkanSurface[] = "disable-vulkan-surface";
 
+// Roves: file of Graphite pipeline keys to precompile when the GPU process
+// starts (see gpu/command_buffer/service/roves_pipeline_keys.h).
+const char kRovesPrecompilePipelineKeys[] = "roves-precompile-pipeline-keys";
+
+// Roves: file that receives the key of every Graphite pipeline the GPU
+// process creates. On Windows it also needs --disable-gpu-sandbox.
+const char kRovesRecordPipelineKeys[] = "roves-record-pipeline-keys";
+
 }  // namespace switches

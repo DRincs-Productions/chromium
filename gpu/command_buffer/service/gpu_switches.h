@@ -38,6 +38,9 @@ GPU_COMMAND_BUFFER_SERVICE_EXPORT extern const char
 GPU_COMMAND_BUFFER_SERVICE_EXPORT extern const char
     kVulkanImplementationNameSwiftshader[];
 GPU_COMMAND_BUFFER_SERVICE_EXPORT extern const char kDisableVulkanSurface[];
+GPU_COMMAND_BUFFER_SERVICE_EXPORT extern const char
+    kRovesPrecompilePipelineKeys[];
+GPU_COMMAND_BUFFER_SERVICE_EXPORT extern const char kRovesRecordPipelineKeys[];
 
 }  // namespace switches
 
