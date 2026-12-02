@@ -322,7 +322,20 @@ def GetGitVersion(source_dir, commit_filter, merge_base_ref):
             git_top_dir, commit_filter, start_commit
         )
     except RuntimeError as e:
-        logging.error(f"Failed to get version info from git: {e}")
+        if commit_filter is None:
+            logging.error(f"Failed to get version info from git: {e}")
+            return None
+        # Roves: a shallow checkout of the Roves fork holds only its own
+        # commits, which have no Change-Id, so the filtered search finds
+        # nothing and the build timestamp would be invalid. Use the latest
+        # commit instead.
+        logging.warning(
+            f"No commit matches '{commit_filter}' ({e}); using {start_commit}."
+        )
+        try:
+            version_info = FetchGitRevision(git_top_dir, None, start_commit)
+        except RuntimeError as e:
+            logging.error(f"Failed to get version info from git: {e}")
     return version_info
 
 

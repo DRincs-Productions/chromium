@@ -175,6 +175,24 @@ CEF fork, `tools/gn_args.py`:
   - `enable_webui_certificate_viewer`: the certificate manager needs it;
   - `enable_background_contents`: needed by test targets in the CEF graph.
 
+### 5. LASTCHANGE from a shallow checkout of the fork
+
+Commit: `build: fall back to HEAD in lastchange.py without Change-Id commits`
+
+- **Problem:** `build/util/lastchange.py` takes the revision and build time
+  from the newest commit whose message has `Change-Id:`. A history-less
+  checkout of this fork (what `automate-git.py --no-chromium-history` makes)
+  holds only Roves commits, which have none. The revision became `0000…`, the
+  timestamp 0, and `lld-link` failed with `invalid timestamp: -2142000` while
+  linking the first Rust host build script (GitHub-hosted verify run, job
+  143360257031).
+- **Fix:** if the filtered search finds nothing, use the newest commit (HEAD).
+  Upstream checkouts behave as before. The `DEPS` hooks are untouched because
+  CEF's `tarball_deps.patch` relies on their exact lines.
+- **Checked:** on a `--depth=1` clone of the fork, the original script prints
+  `0000000000000000000000000000000000000000`; the fixed one prints the HEAD
+  hash and its commit time.
+
 ## Candidates still under review
 
 - Not compiled for CEF on Windows, but kept until Linux/macOS are checked:
