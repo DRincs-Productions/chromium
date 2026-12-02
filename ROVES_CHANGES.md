@@ -199,6 +199,20 @@ CEF fork `3a3a6d25e`: `dawn_enable_vulkan_validation_layers=false`,
   `vulkan-validation-layers` input left).
 - **Checked:** `gn gen --root-target=//cef:libcef`.
 
+### 4d. GN args: enterprise, Gemini resources, structured metrics
+
+CEF fork `dd7f71b78`: `enterprise_proxy`, `enterprise_screenshot_protection`,
+`enterprise_telomere_reporting`, `enable_glic_internal_resources`,
+`structured_metrics_enabled` set to `false`.
+
+- **Measured:** `ninja -t inputs libcef` 181786 → 181760 (26 fewer).
+- **Checked:** `gn gen --root-target=//cef:libcef`.
+- **Tried and dropped** (assert or unresolved deps in `chrome/browser`, need
+  code changes): `enterprise_watermark`, `enterprise_cache_encryption`,
+  `enterprise_client_certificates`, `enterprise_data_controls`,
+  `enterprise_content_analysis`, `enterprise_cloud_content_analysis`,
+  `enterprise_local_content_analysis`.
+
 ### 5. LASTCHANGE from a shallow checkout of the fork
 
 Commit: `build: fall back to HEAD in lastchange.py without Change-Id commits`
