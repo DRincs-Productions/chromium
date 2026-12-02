@@ -153,6 +153,28 @@ generates the GN args of its builds. One CEF commit per area:
 - **Tried and dropped, no effect:** `enable_remoting` (Chrome Remote Desktop is
   not part of libcef).
 
+### 4. GN args: browser account, session and internal features
+
+CEF fork, `tools/gn_args.py`:
+
+| CEF commit | Args set to `false` |
+|---|---|
+| `92b348671` Roves: disable sign-in session binding and session restore | `enable_bound_session_credentials`, `enable_session_service` |
+| `b083e8a70` Roves: disable browser-only internals and test tooling | `enable_hosted_apps`, `enable_extractors`, `enable_webui_contextual_tasks_composebox`, `enable_memory_coordinator_internals`, `enable_ipc_fuzzer`, `enable_pseudolocales` |
+
+- **Measured:** `ninja -t inputs libcef` 183319 → 182725 (594 fewer, 64
+  sources). The largest parts are `chrome/browser/signin/bound_session_credentials`,
+  `chrome/browser/sessions` and 16 pseudo-locale string packs.
+- **Checked:** `gn gen --root-target=//cef:libcef` (33409 targets). No full
+  compile yet.
+- **Tried and dropped** (`gn gen` fails, so they need code changes):
+  - `enable_platform_apps`: assert in `chrome/common/apps/platform_apps`;
+  - `enable_webui_ntp`: `chrome/browser/ui` needs `new_tab_page:impl`;
+  - `safe_browsing_mode=0`: `feedback`, `report_unsafe_site` and
+    `suspicious_site_warnings` need Safe Browsing;
+  - `enable_webui_certificate_viewer`: the certificate manager needs it;
+  - `enable_background_contents`: needed by test targets in the CEF graph.
+
 ## Candidates still under review
 
 - Not compiled for CEF on Windows, but kept until Linux/macOS are checked:
