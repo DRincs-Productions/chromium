@@ -103,6 +103,40 @@ and `docs/website`.
 - **Not committed:** CEF's own `tarball_deps.patch` edits `DEPS` (5 lines,
   `not source_tarball`); they were kept out of this commit.
 
+### 3. GN args: turn off browser features Roves does not use
+
+These live in the Roves CEF fork
+([DRincs-Productions/cef](https://github.com/DRincs-Productions/cef), branch
+`roves/8037`, `tools/gn_args.py` → `GetRecommendedDefaultArgs()`), because CEF
+generates the GN args of its builds. One CEF commit per area:
+
+| CEF commit | Args set to `false` | Removed from libcef |
+|---|---|---|
+| `ad847475d` Roves: disable WebXR/VR and OpenXR on Windows | `enable_vr`, `enable_openxr` (Windows only) | `device/vr`, `chrome/browser/vr`, `content/browser/xr`, `third_party/openxr` (~140 inputs) |
+| `4ce5a850e` Roves: disable the browser speech recognition service | `enable_browser_speech_service` | `chrome/services/speech` |
+| `a4c252ffd` Roves: disable local device discovery and media remoting | `enable_service_discovery`, `enable_mdns`, `enable_media_remoting` | mDNS client/responder, `chrome/browser/local_discovery`, `media/remoting`, Cast remoting bridge |
+| `906a4ae1f` Roves: disable paint preview | `enable_paint_preview` | `chrome/browser/paint_preview`, `components/paint_preview/renderer` |
+| `69cdcf123` Roves: disable Safe Browsing RAR scanning | `safe_browsing_use_unrar` | `third_party/unrar` (~51 inputs) |
+
+- **Measured:** `ninja -t inputs libcef` goes from 184003 to 183319 inputs
+  (684 fewer, 236 of them `.cc`/`.c` sources).
+- **Checked:** `gn gen out/roves_check --root-target=//cef:libcef` with all of
+  them succeeds (33456 targets). `--root-target` makes CEF the root of the
+  graph, so Chromium's own test targets (which assert some of these features)
+  are not loaded. **A full compile has not been run yet** (needs Windows SDK
+  10.0.28000 locally, or a large CI runner).
+- **Tried and dropped** (product code depends on them unconditionally on
+  desktop, so `gn gen` fails; turning them off needs Chromium code changes):
+  `enable_supervised_users` (`chrome/common`), `enable_screen_ai_service`
+  (`chrome/renderer` → `services/screen_ai`), `enable_lens_desktop` /
+  `enable_lens_overlay_backend` (`chrome/browser/ui/lens`),
+  `build_with_model_execution` (`chrome/browser/ai`; would also drop TFLite),
+  `enable_speech_service` (`chrome/services/speech`),
+  `enable_on_device_translation`, `enable_compose`,
+  `enable_captive_portal_detection` (`chrome/browser:core`).
+- **Tried and dropped, no effect:** `enable_remoting` (Chrome Remote Desktop is
+  not part of libcef).
+
 ## Candidates still under review
 
 - Not compiled for CEF on Windows, but kept until Linux/macOS are checked:
