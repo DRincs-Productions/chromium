@@ -175,6 +175,16 @@ CEF fork, `tools/gn_args.py`:
   - `enable_webui_certificate_viewer`: the certificate manager needs it;
   - `enable_background_contents`: needed by test targets in the CEF graph.
 
+### 4b. GN args: no bytecode cache for WebUI scripts
+
+CEF fork `35f816f63`: `enable_webui_generate_code_cache=false`.
+
+- **Why:** Roves never opens `chrome://` pages. The cache is made at build time
+  by `tools/code_cache_generator`, a tool built from Blink and V8, so every
+  partial compile of `chrome/browser` had to build most of Chromium first.
+- **Measured:** `ninja -t inputs libcef` 182725 → 182316 (409 fewer).
+- **Checked:** `gn gen` of the x64 configs through `tools/gclient_hook.py`.
+
 ### 5. LASTCHANGE from a shallow checkout of the fork
 
 Commit: `build: fall back to HEAD in lastchange.py without Change-Id commits`
