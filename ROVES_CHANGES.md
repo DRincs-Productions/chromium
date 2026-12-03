@@ -213,6 +213,23 @@ CEF fork `dd7f71b78`: `enterprise_proxy`, `enterprise_screenshot_protection`,
   `enterprise_content_analysis`, `enterprise_cloud_content_analysis`,
   `enterprise_local_content_analysis`.
 
+### 4e. Fixes found by the first sharded compile (2026-12-03)
+
+`gn gen` accepted these args, but the code needs them; found by
+`roves-verify.yml` (shards 2 and 3):
+
+- `enterprise_proxy=false`: `chrome_content_browser_client.cc` calls
+  `enterprise_net::IsEnterpriseProxyErrorHandlingEnabled` unconditionally.
+  **Reverted** (CEF fork).
+- `enable_browser_speech_service=false`: `chrome_browser_interface_binders.cc`
+  has `#error "No speech recognition service factory on this platform."`
+  (Live Caption binding). **Reverted** (CEF fork); removing it needs a code
+  change.
+- `enable_session_service=false`: `profile_manager.cc` uses
+  `BrowserWindowInterface`, whose header arrived only through the session
+  service headers. **Kept**; the header is now included directly (this fork,
+  tag `154.0.8037.98-roves.3`).
+
 ### 5. LASTCHANGE from a shallow checkout of the fork
 
 Commit: `build: fall back to HEAD in lastchange.py without Change-Id commits`
