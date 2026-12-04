@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/compose/features.gni")
 import("//components/spellcheck/spellcheck_build_features.gni")
 import("//extensions/buildflags/buildflags.gni")
 import("//pdf/features.gni")
@@ -119,7 +120,6 @@ source_set("impl") {
       "//chrome/browser/apps/app_service",
       "//chrome/browser/apps/platform_apps",
       "//chrome/browser/autocomplete",
-      "//chrome/browser/compose",
       "//chrome/browser/context_hub",
       "//chrome/browser/custom_handlers",
       "//chrome/browser/devtools",
@@ -190,6 +190,10 @@ source_set("impl") {
     if (enable_pdf) {
       # Roves: enable_pdf may be off.
       deps += [ "//chrome/browser/pdf" ]
+    }
+    if (enable_compose) {
+      # Roves: enable_compose may be off.
+      deps += [ "//chrome/browser/compose" ]
     }
 
     if (enable_print_preview) {
@@ -277,10 +281,11 @@ static_library("test_support") {
       "render_view_context_menu_test_util.cc",
     ]
     public_deps += [ "//extensions/buildflags" ]
-    deps += [
-      "//chrome/browser/compose",
-      "//chrome/browser/indigo",
-    ]
+    deps += [ "//chrome/browser/indigo" ]
+    if (enable_compose) {
+      # Roves: enable_compose may be off.
+      deps += [ "//chrome/browser/compose" ]
+    }
   }
 
   if (is_chromeos) {
@@ -382,7 +387,6 @@ if (!is_android) {
       ":test_support",
       "//base/test:test_support",
       "//chrome/browser",
-      "//chrome/browser/compose:test_support",
       "//chrome/browser/context_hub",
       "//chrome/browser/devtools",
       "//chrome/browser/enterprise/data_controls:test_support",
@@ -417,6 +421,10 @@ if (!is_android) {
       "//ui/events:test_support",
       "//url",
     ]
+    if (enable_compose) {
+      # Roves: enable_compose may be off.
+      deps += [ "//chrome/browser/compose:test_support" ]
+    }
     if (enable_pdf) {
       # Roves: enable_pdf may be off.
       deps += [ "//chrome/browser/pdf:pdf_extension_test_utils" ]

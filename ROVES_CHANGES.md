@@ -324,6 +324,57 @@ highlighting) stays.
   devtools-frontend inputs left: build scripts and the protocol definition).
 - **Checked:** `gn gen --root-target=//cef:libcef`.
 
+### 9. Compose out of the build (2026-12-04, not committed or tagged yet)
+
+Compose ("Help me write") is the browser's AI writing dialog for text fields:
+a browser feature, not a web platform API. Upstream Chromium 154.0.8037.98
+already has the switch: `enable_compose` in
+`components/compose/features.gni` (default on for Windows, macOS, Linux,
+ChromeOS), forwarded to the `ENABLE_COMPOSE` buildflag by
+`components/compose/BUILD.gn` and exported via `chrome/common/features.gni`
+(`chrome_grd_flags`). Neither file is changed; the CEF fork sets
+`enable_compose=false` in `tools/gn_args.py`. No new library, no Blink,
+web AI, CEF API/ABI, CDP, rendering, audio or security change.
+
+`//chrome/browser/compose` asserts `enable_compose`, and four Chrome targets
+listed it without checking (upstream never turns it off on desktop). Their
+C++ already uses `BUILDFLAG(ENABLE_COMPOSE)` except one include:
+
+- `chrome/browser/renderer_context_menu/BUILD.gn`: `:impl`, `:test_support`
+  and `:browser_tests` depend on `//chrome/browser/compose` (`:test_support`)
+  only `if (enable_compose)` (import `//components/compose/features.gni`);
+  `render_view_context_menu.cc` and the test util were already guarded.
+- `chrome/browser/ui/webui/settings/BUILD.gn`: same guard and import, plus an
+  explicit `//components/compose:buildflags` dep;
+  `settings_ui.cc` includes `components/compose/buildflags.h` and includes
+  `compose_enabling.h` only under `BUILDFLAG(ENABLE_COMPOSE)` (its use was
+  already guarded; the include was not).
+- `chrome/browser/glic/BUILD.gn`: the `interactive_ui_tests` dep (test-only,
+  GN loads it anyway) guarded the same way.
+
+`components/compose/core/browser` stays: autofill links it unconditionally
+(enums, metrics, mojom). The `composebox` inputs that remain are the omnibox
+search box (`ui/webui/resources/cr_components/composebox`), unrelated.
+
+- **Measured** (`ninja -t inputs libcef`, `gn gen
+  --root-target=//cef:libcef`, same args as change 8 plus the new one):
+  171192 → **171060** (132 fewer, none added); compiled sources 46086 →
+  46074 (12: `chrome/browser/compose/*` (5), the Compose dialog views (2),
+  `compose_untrusted_ui.cc`, `chrome/common/compose/type_conversions.cc`,
+  the segmentation `compose_promotion.cc` model, the generated
+  `compose_optimization_guide.pb.cc` and `compose_resources_map.cc`), plus
+  `chrome/browser/resources/compose` (WebUI TS/HTML) and
+  `compose_resources.pak`.
+- **Static check:** none of the 32183 C++ sources left in the libcef inputs
+  includes a header of the removed targets, or names their classes, outside
+  `BUILDFLAG(ENABLE_COMPOSE)`.
+- **Checked:** `gn gen` only. **Still to run:** the sharded compile
+  (`roves-verify.yml`) and the full link; macOS/Linux `gn gen`.
+- Logs (outside the source tree): `D:\roves-cef\compose\` (`gn-before.log`,
+  `gn-after.log`, `inputs-before.txt`, `inputs-after.txt`,
+  `inputs-removed.txt`, `include-check.txt`). Build dirs: `out\roves_shard`
+  (before), `out\roves_compose` (after).
+
 ### 5. LASTCHANGE from a shallow checkout of the fork
 
 Commit: `build: fall back to HEAD in lastchange.py without Change-Id commits`

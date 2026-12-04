@@ -4,6 +4,7 @@
 
 import("//build/config/ozone.gni")
 import("//build/config/ui.gni")
+import("//components/compose/features.gni")
 import("//components/signin/features.gni")
 
 assert(is_win || is_mac || is_linux || is_chromeos)
@@ -201,7 +202,6 @@ source_set("impl") {
     "//chrome/browser/bluetooth",
     "//chrome/browser/browsing_data",
     "//chrome/browser/browsing_data:constants",
-    "//chrome/browser/compose",
     "//chrome/browser/content_settings",
     "//chrome/browser/content_settings:content_settings_util",
     "//chrome/browser/contextual_tasks",
@@ -294,6 +294,7 @@ source_set("impl") {
     "//components/browsing_data/content",
     "//components/browsing_data/core",
     "//components/browsing_data/core:cookie_or_cache_deletion_choice",
+    "//components/compose:buildflags",
     "//components/content_settings/core/browser",
     "//components/custom_handlers",
     "//components/desktop_to_mobile_promos",
@@ -328,6 +329,11 @@ source_set("impl") {
     "//ui/webui/tracked_element",
     "//v8:v8_version",
   ]
+
+  if (enable_compose) {
+    # Roves: enable_compose may be off.
+    deps += [ "//chrome/browser/compose" ]
+  }
 
   if (is_win || is_mac || is_linux) {
     sources += [

@@ -1109,7 +1109,6 @@ if (!is_android) {
       "//chrome/browser/actor:tools_test_support",
       "//chrome/browser/autofill",
       "//chrome/browser/background/glic",
-      "//chrome/browser/compose",
       "//chrome/browser/contextual_tasks:ui",
       "//chrome/browser/devtools:test_support",
       "//chrome/browser/download:test_support",
@@ -1146,6 +1145,10 @@ if (!is_android) {
         "//components/pdf/browser",
         "//pdf:features",
       ]
+    }
+    if (enable_compose) {
+      # Roves: enable_compose may be off.
+      deps += [ "//chrome/browser/compose" ]
     }
     if (use_ozone) {
       deps += [ "//ui/ozone" ]
