@@ -50,10 +50,13 @@ if (enable_devtools_frontend) {
       "//third_party/blink/public:blink_generate_devtools_grd",
     ]
     if (!roves_devtools_frontend_resources) {
-      # Roves: an empty resource list instead of the front-end build. It has
-      # no resources, so it needs no ids from resource_ids.spec.
+      # Roves: the protocol resource only, instead of the front-end build.
+      # DEVTOOLS_GRD_PATH names this grd, so it gets the generated grd's ids
+      # from resource_ids.spec (later -D wins in grit).
       source = "roves_devtools_resources_empty.grd"
-      resource_ids = ""
+      _roves_grd = rebase_path(source, root_build_dir)
+      defines = [ "DEVTOOLS_GRD_PATH=" + get_path_info(_roves_grd, "dir") +
+                  "/" + get_path_info(_roves_grd, "name") ]
       deps -= [ "//third_party/blink/public:blink_generate_devtools_grd" ]
     }
   }
