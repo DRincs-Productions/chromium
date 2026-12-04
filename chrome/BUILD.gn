@@ -32,6 +32,7 @@ import("//tools/resources/generate_resource_allowlist.gni")
 import("//tools/v8_context_snapshot/v8_context_snapshot.gni")
 import("//ui/gl/features.gni")
 import("//v8/gni/v8.gni")
+import("//content/browser/devtools/features.gni")
 
 assert(!is_fuchsia, "Fuchsia shouldn't use anything in //chrome")
 
@@ -1647,10 +1648,14 @@ group("dependencies") {
     "//content/public/child",
     "//pdf",
     "//services/tracing/public/cpp",
-    "//third_party/blink/public:blink_devtools_frontend_resources",
     "//third_party/blink/public:blink_devtools_inspector_resources",
     "//v8:v8_headers",
   ]
+
+  if (roves_devtools_frontend_resources) {
+    # Roves: the DevTools front-end may be off.
+    public_deps += [ "//third_party/blink/public:blink_devtools_frontend_resources" ]
+  }
 
   if (enable_printing) {
     public_deps += [ "//printing" ]

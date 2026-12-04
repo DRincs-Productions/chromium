@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Roves: an empty DevTools front-end resource list, used when
+     roves_devtools_frontend_resources=false (features.gni). The DevTools
+     window then has no content; the DevTools protocol (CDP) is unaffected.
+     Same outputs as third_party/devtools-frontend's generated grd. -->
+<grit latest_public_release="0" current_release="1">
+  <outputs>
+    <output filename="grit/devtools_resources.h" type="rc_header">
+      <emit emit_type='prepend'></emit>
+    </output>
+    <output filename="grit/devtools_resources_map.cc" type="resource_file_map_source" />
+    <output filename="grit/devtools_resources_map.h" type="resource_map_header" />
+    <output filename="devtools_resources.pak" type="data_package" />
+  </outputs>
+  <release seq="1">
+    <includes>
+    </includes>
+  </release>
+</grit>

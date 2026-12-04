@@ -6,3 +6,11 @@ import("//build/config/chrome_build.gni")
 
 # iOS and Fuchsia don't support DevTools front-end.
 enable_devtools_frontend = !is_ios && !is_fuchsia
+
+declare_args() {
+  # Roves: build and pack the DevTools front-end (third_party/devtools-frontend).
+  # When false, an empty resource list is packed instead: the DevTools window
+  # shows nothing, while the DevTools protocol (CDP) works as before. Saves the
+  # front-end's TypeScript/JavaScript build.
+  roves_devtools_frontend_resources = true
+}

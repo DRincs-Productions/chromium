@@ -49,6 +49,13 @@ if (enable_devtools_frontend) {
       # This is the action that generates out .grd input file.
       "//third_party/blink/public:blink_generate_devtools_grd",
     ]
+    if (!roves_devtools_frontend_resources) {
+      # Roves: an empty resource list instead of the front-end build. It has
+      # no resources, so it needs no ids from resource_ids.spec.
+      source = "roves_devtools_resources_empty.grd"
+      resource_ids = ""
+      deps -= [ "//third_party/blink/public:blink_generate_devtools_grd" ]
+    }
   }
 }
 
