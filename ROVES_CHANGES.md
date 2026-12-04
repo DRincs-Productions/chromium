@@ -23,12 +23,17 @@ browser UI, PDF viewer, printing, bookmarks, DevTools UI, sync, extensions.
 
 Decisions taken:
 
-| Topic | Decision |
-|---|---|
-| PDF viewer and printing (incl. `window.print()`) | removed, with the extension system that comes with them |
-| Widevine/EME (DRM video) | removed |
-| Languages and browser UI strings | removed; only the `en-US` fallback Chromium needs to start |
-| H.264/AAC, WebXR, mDNS, languages, error API | postponed, see `TODO.md` |
+| Topic | Decision | Status (2026-12-04) |
+|---|---|---|
+| PDF viewer and printing (incl. `window.print()`) | remove, with the extension system that comes with them | **not done, still built**: needs CEF and Chromium code changes (`assert(enable_print_preview)` in `cef/BUILD.gn`) |
+| Widevine/EME (DRM video) | remove | **not done, still built**: `assert(enable_widevine)` in `cef/BUILD.gn` |
+| Languages and browser UI strings | remove; only the `en-US` fallback Chromium needs to start | **not done** |
+| Chrome-style browser UI, autofill, sync, browser AI | remove (see `TODO.md` for the constraints) | **not done, still built**: no GN switch, code changes |
+| WebXR devices, mDNS | off (WebXR API stays, reports no device) | **done** (change 3) |
+| H.264/AAC, languages, error API | postponed, see `TODO.md` | — |
+
+What is out of the build is checked against `ninja -t inputs libcef`; see
+"Checked against the build inputs" below.
 
 ## What Roves needs (do not remove)
 
@@ -129,7 +134,7 @@ generates the GN args of its builds. One CEF commit per area:
 | CEF commit | Args set to `false` | Removed from libcef |
 |---|---|---|
 | `ad847475d` Roves: disable WebXR/VR and OpenXR on Windows | `enable_vr`, `enable_openxr` (Windows only) | `device/vr`, `chrome/browser/vr`, `content/browser/xr`, `third_party/openxr` (~140 inputs) |
-| `4ce5a850e` Roves: disable the browser speech recognition service | `enable_browser_speech_service` | `chrome/services/speech` |
+| `4ce5a850e` Roves: disable the browser speech recognition service | `enable_browser_speech_service` | **reverted** in change 4e (the code needs it) |
 | `a4c252ffd` Roves: disable local device discovery and media remoting | `enable_service_discovery`, `enable_mdns`, `enable_media_remoting` | mDNS client/responder, `chrome/browser/local_discovery`, `media/remoting`, Cast remoting bridge |
 | `906a4ae1f` Roves: disable paint preview | `enable_paint_preview` | `chrome/browser/paint_preview`, `components/paint_preview/renderer` |
 | `69cdcf123` Roves: disable Safe Browsing RAR scanning | `safe_browsing_use_unrar` | `third_party/unrar` (~51 inputs) |
@@ -203,7 +208,11 @@ CEF fork `3a3a6d25e`: `dawn_enable_vulkan_validation_layers=false`,
 
 CEF fork `dd7f71b78`: `enterprise_proxy`, `enterprise_screenshot_protection`,
 `enterprise_telomere_reporting`, `enable_glic_internal_resources`,
-`structured_metrics_enabled` set to `false`.
+`structured_metrics_enabled` set to `false`. Later corrections:
+`enterprise_proxy` reverted (change 4e); `enable_glic_internal_resources`
+dropped, because it only applies to Chrome-branded builds and removed
+nothing; `structured_metrics_enabled=false` only turns recording off, the
+library (`components/metrics/structured`, 28 sources) still compiles.
 
 - **Measured:** `ninja -t inputs libcef` 181786 → 181760 (26 fewer).
 - **Checked:** `gn gen --root-target=//cef:libcef`.
@@ -229,6 +238,34 @@ CEF fork `dd7f71b78`: `enterprise_proxy`, `enterprise_screenshot_protection`,
   `BrowserWindowInterface`, whose header arrived only through the session
   service headers. **Kept**; the header is now included directly (this fork,
   tag `154.0.8037.98-roves.3`).
+
+### Checked against the build inputs (2026-12-04)
+
+Every removal above was checked in `ninja -t inputs libcef` of a `gn gen
+--root-target=//cef:libcef` with the fork's args (sources under each path):
+
+| Path | Sources left | Note |
+|---|---|---|
+| `content/browser/xr`, `third_party/openxr` | 0 | |
+| `device/vr` | 7 | only `public/mojom`: the WebXR interfaces Blink compiles; no device service |
+| `chrome/browser/vr` | 1 | `vr_tab_helper.cc`, shared helper |
+| `net/dns/mdns*`, `chrome/browser/local_discovery` | 0 | |
+| `media/remoting` | 1 | `device_capability_checker.cc`, shared helper |
+| `chrome/browser/paint_preview`, `components/paint_preview/renderer` | 0 | |
+| `third_party/unrar` | 0 | |
+| `chrome/browser/signin/bound_session_credentials` | 0 | |
+| `chrome/browser/sessions` | 6 | tab-restore and shared utilities, not part of the session service |
+| `chrome/browser/extractors` | 0 | |
+| `third_party/vulkan-validation-layers` | 0 | |
+| `tools/code_cache_generator` | 0 | |
+| enterprise screenshot protection, telemetry reporting | 0 | |
+| `components/metrics/structured` | 28 | recording off only (see 4d) |
+| `chrome/services/speech` | present | reverted (4e) |
+| `third_party/pdfium`, `chrome/browser/printing`, `components/printing` | 1143, 25, 11 | not done yet |
+| `chrome/browser/extensions`, `chrome/browser/glic` | 435, 193 | not done yet |
+
+DEPS entries removed in changes 1-2 are not checked out at all; `gn gen`
+would fail if the build referenced them.
 
 ### 5. LASTCHANGE from a shallow checkout of the fork
 
