@@ -4,6 +4,7 @@
 
 import("//build/config/ozone.gni")
 import("//build/config/ui.gni")
+import("//printing/buildflags/buildflags.gni")
 
 if (!is_android) {
   source_set("browser_web_contents_delegate") {
@@ -38,12 +39,16 @@ if (!is_android) {
       "//components/headless/console_message_logger",
       "//components/javascript_dialogs",
       "//components/page_load_metrics/browser",
-      "//components/printing/browser",
       "//content/public/browser",
+      "//printing/buildflags",
       "//ui/base",
     ]
     if (use_aura) {
       deps += [ "//chrome/browser/ui:overscroll_pref_manager" ]
+    }
+    if (enable_printing) {
+      # Roves: printing may be off.
+      deps += [ "//components/printing/browser" ]
     }
   }
 }

@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//pdf/features.gni")
+
 assert(!is_android)
 
 source_set("read_anything") {
@@ -80,7 +82,6 @@ source_set("browser_tests") {
   ]
   deps = [
     ":read_anything",
-    "//chrome/browser/pdf:pdf_extension_test_utils",
     "//chrome/browser/speech",
     "//chrome/browser/translate",
     "//chrome/browser/ui/browser_window",
@@ -98,4 +99,8 @@ source_set("browser_tests") {
     "//testing/gmock",
     "//testing/gtest",
   ]
+  if (enable_pdf) {
+    # Roves: enable_pdf may be off.
+    deps += [ "//chrome/browser/pdf:pdf_extension_test_utils" ]
+  }
 }

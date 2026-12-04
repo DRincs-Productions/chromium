@@ -261,11 +261,44 @@ Every removal above was checked in `ninja -t inputs libcef` of a `gn gen
 | enterprise screenshot protection, telemetry reporting | 0 | |
 | `components/metrics/structured` | 28 | recording off only (see 4d) |
 | `chrome/services/speech` | present | reverted (4e) |
-| `third_party/pdfium`, `chrome/browser/printing`, `components/printing` | 1143, 25, 11 | not done yet |
+| `third_party/pdfium`, `chrome/browser/printing`, `components/printing` | 0 | change 7 |
 | `chrome/browser/extensions`, `chrome/browser/glic` | 435, 193 | not done yet |
 
 DEPS entries removed in changes 1-2 are not checked out at all; `gn gen`
 would fail if the build referenced them.
+
+### 7. PDF viewer and printing out of the build
+
+User decision 2026-12-02 (Roves shows a game, never a document). On Windows,
+basic printing needs pdfium (`printing/BUILD.gn`), so both go together:
+`enable_pdf=false`, `enable_printing=false` (CEF fork `tools/gn_args.py`),
+which also turns off print preview and the out-of-process print backend.
+
+- **CEF fork:** `cef/BUILD.gn` no longer asserts `enable_print_preview`; the
+  printing and PDF sources and deps (`print_util`, `print_settings_impl`, the
+  Linux print dialog, print compositor, `chrome/services/printing`,
+  `components/pdf`, `//pdf`, the PDF viewer resources) are built only with
+  their flag. The C API is unchanged: `CefBrowserHost::Print()` does nothing,
+  `PrintToPDF()` calls `OnPdfPrintFinished("", false)`,
+  `CefPrintSettings::Create()` returns null (`print_settings_stub.cc`).
+- **This fork:** Chrome desktop code assumed printing and the PDF viewer;
+  the places that did not check the flags now do:
+  - `chrome/browser/BUILD.gn` (`:core` depended on `//chrome/browser/printing`
+    unconditionally), `browser_process_impl.cc`,
+    `ui/browser_manager_service.cc`, `prefs/browser_prefs.cc` (includes
+    guarded; their code was already guarded), `ui/browser.cc` (unused include
+    removed), `ui/browser_web_contents_delegate` (print compositor call and
+    dep guarded);
+  - test-only deps in `chrome/test`, `chrome/browser/extensions`,
+    `guest_view`, `ui/read_anything`, `ui/lens`, `contextual_tasks`,
+    `renderer_context_menu`, `ui/webui/side_panel/read_anything`,
+    `enterprise/data_protection`, `ui/blocked_content` (GN validates every
+    target of a loaded file, even unbuilt tests). `contextual_tasks` and
+    `renderer_context_menu` C++ code was already guarded by `ENABLE_PDF`.
+- **Measured:** `ninja -t inputs libcef` 181760 → 177867 (3893 fewer);
+  compiled sources 44175 → 42731 (1444 fewer, 3.3%). `third_party/pdfium`,
+  `chrome/browser/printing`, `components/printing`, `third_party/ink`: 0.
+- **Checked:** `gn gen --root-target=//cef:libcef`. Compile: sharded verify.
 
 ### 5. LASTCHANGE from a shallow checkout of the fork
 

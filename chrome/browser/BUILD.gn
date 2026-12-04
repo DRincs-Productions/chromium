@@ -1356,7 +1356,6 @@ source_set("core") {
       "//chrome/browser/headless:headless_extra_parts",
       "//chrome/browser/indigo/onboarding",
       "//chrome/browser/media/router/discovery/access_code:access_code_sink_service",
-      "//chrome/browser/printing",
       "//chrome/browser/record_replay:impl",
       "//chrome/browser/sensor",
       "//chrome/browser/sharing_hub",

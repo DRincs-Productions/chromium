@@ -68,7 +68,10 @@
 #include "components/page_load_metrics/browser/metrics_web_contents_observer.h"
 #include "components/paint_preview/browser/paint_preview_client.h"
 #include "components/permissions/permission_request_manager.h"
+#include "printing/buildflags/buildflags.h"
+#if BUILDFLAG(ENABLE_PRINTING)
 #include "components/printing/browser/print_composite_client.h"
+#endif
 #include "components/split_tabs/split_tab_id.h"
 #include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_interface.h"
@@ -1483,10 +1486,12 @@ void BrowserWebContentsDelegate::PrintCrossProcessSubframe(
     const gfx::Rect& rect,
     int document_cookie,
     content::RenderFrameHost* subframe_host) const {
+#if BUILDFLAG(ENABLE_PRINTING)
   auto* client = printing::PrintCompositeClient::FromWebContents(web_contents);
   if (client) {
     client->PrintCrossProcessSubframe(rect, document_cookie, subframe_host);
   }
+#endif  // Roves: printing may be off (enable_printing=false).
 }
 
 void BrowserWebContentsDelegate::CapturePaintPreviewOfSubframe(

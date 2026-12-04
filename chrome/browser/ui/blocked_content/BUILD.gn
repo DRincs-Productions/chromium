@@ -5,6 +5,7 @@
 import("//build/config/chromeos/args.gni")
 import("//build/config/ozone.gni")
 import("//extensions/buildflags/buildflags.gni")
+import("//printing/buildflags/buildflags.gni")
 
 assert(is_win || is_mac || is_linux || is_chromeos || is_android)
 
@@ -112,7 +113,6 @@ if (!is_android && !is_chromeos_device) {
     deps = [
       ":blocked_content",
       "//chrome/browser/content_settings:content_settings_factory",
-      "//chrome/browser/printing",
       "//chrome/browser/search_engines",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/location_bar",
@@ -123,6 +123,10 @@ if (!is_android && !is_chromeos_device) {
       "//components/embedder_support",
       "//components/javascript_dialogs",
     ]
+    if (enable_printing) {
+      # Roves: enable_printing may be off.
+      deps += [ "//chrome/browser/printing" ]
+    }
   }
 }
 

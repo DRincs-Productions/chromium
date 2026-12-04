@@ -133,7 +133,6 @@ source_set("impl") {
       "//chrome/browser/lens/region_search",
       "//chrome/browser/media/router:media_router_feature",
       "//chrome/browser/password_manager",
-      "//chrome/browser/pdf",
       "//chrome/browser/predictors",
       "//chrome/browser/prefs",
       "//chrome/browser/preloading:prefs",
@@ -188,6 +187,10 @@ source_set("impl") {
       "//ui/menus",
       "//url",
     ]
+    if (enable_pdf) {
+      # Roves: enable_pdf may be off.
+      deps += [ "//chrome/browser/pdf" ]
+    }
 
     if (enable_print_preview) {
       deps += [ "//chrome/browser/printing" ]
@@ -383,7 +386,6 @@ if (!is_android) {
       "//chrome/browser/context_hub",
       "//chrome/browser/devtools",
       "//chrome/browser/enterprise/data_controls:test_support",
-      "//chrome/browser/pdf:pdf_extension_test_utils",
       "//chrome/browser/profiles:misc",
       "//chrome/browser/search_engines",
       "//chrome/browser/send_tab_to_self",
@@ -415,6 +417,10 @@ if (!is_android) {
       "//ui/events:test_support",
       "//url",
     ]
+    if (enable_pdf) {
+      # Roves: enable_pdf may be off.
+      deps += [ "//chrome/browser/pdf:pdf_extension_test_utils" ]
+    }
 
     if (is_linux || is_chromeos || is_win) {
       sources += [

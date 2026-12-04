@@ -449,7 +449,6 @@ source_set("ui_impl") {
       "contextual_tasks_web_view.cc",
     ]
     deps += [
-      "//chrome/browser/pdf",
       "//chrome/browser/resources/contextual_tasks:resources",
       "//chrome/browser/resources/webui_toolbar_shared:resources",
       "//chrome/browser/tab_list",
@@ -474,6 +473,10 @@ source_set("ui_impl") {
       "//ui/views/controls/webview",
       "//url",
     ]
+    if (enable_pdf) {
+      # Roves: enable_pdf may be off.
+      deps += [ "//chrome/browser/pdf" ]
+    }
   }
 
   if (enable_dice_support) {

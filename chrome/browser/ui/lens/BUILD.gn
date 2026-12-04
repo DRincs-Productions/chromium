@@ -373,7 +373,6 @@ if (!is_android) {
       "//chrome/browser/contextual_tasks:test_support",
       "//chrome/browser/contextual_tasks:ui",
       "//chrome/browser/lens/core/mojom:mojo_bindings",
-      "//chrome/browser/pdf:pdf_extension_test_base",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/signin/e2e_tests:test_support",
       "//chrome/browser/sync",
@@ -432,6 +431,10 @@ if (!is_android) {
       "//ui/views/controls/webview",
       "//url",
     ]
+    if (enable_pdf) {
+      # Roves: enable_pdf may be off.
+      deps += [ "//chrome/browser/pdf:pdf_extension_test_base" ]
+    }
     if (enable_pdf) {
       deps += [ "//chrome/browser/pdf" ]
     }
