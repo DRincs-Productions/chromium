@@ -4581,6 +4581,7 @@ bool RenderViewContextMenu::IsPasteAndMatchStyleEnabled() const {
 }
 
 bool RenderViewContextMenu::IsPrintPreviewEnabled() const {
+#if BUILDFLAG(ENABLE_PRINTING)
   if (IsGlicWindow(this, browser_context_) &&
       base::FeatureList::IsEnabled(features::kGlicPrintMenuItem)) {
     return GetPrefs(browser_context_)->GetBoolean(prefs::kPrintingEnabled) &&
@@ -4594,6 +4595,9 @@ bool RenderViewContextMenu::IsPrintPreviewEnabled() const {
 
   BrowserWindowInterface* browser = GetBrowser();
   return browser && chrome::CanPrint(browser);
+#else
+  return false;
+#endif
 }
 
 bool RenderViewContextMenu::IsQRCodeGeneratorEnabled() const {

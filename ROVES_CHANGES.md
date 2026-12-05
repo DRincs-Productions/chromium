@@ -336,6 +336,17 @@ with Chromium's own buildflags and keeps PDF dependencies conditional.
   static check found all 27 PDF references in the user-education source
   inside ENABLE_PDF guards. Sharded compilation is pending.
 
+#### 7b. Follow-up fixes for PDF/printing off
+
+Windows run 47505680252 exposed three further compile errors. Keep the
+Windows sandbox switch exhaustive: Chromium 154.0.8037.98's
+`sandbox/policy/mojom/sandbox.mojom` defines `kPrintBackend` based on OS,
+and the existing switch branches handle it regardless of backend availability.
+The context menu returns false with printing disabled. Reading Mode follows
+its normal WebContents path and retains its HTTP/HTTPS action policy when PDF
+support is disabled. Reuses Chromium's compile flags and existing fallback
+paths without new dependencies. Sharded compilation is pending.
+
 ### 8. DevTools front-end out of the build
 
 Roves uses only the DevTools protocol (CDP: page markers, MCP bridge), never

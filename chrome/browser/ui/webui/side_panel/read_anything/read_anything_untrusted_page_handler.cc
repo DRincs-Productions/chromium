@@ -841,6 +841,7 @@ bool ReadAnythingUntrustedPageHandler::IsObservingTree(
     return false;
   }
 
+#if BUILDFLAG(ENABLE_PDF)
   bool are_contents_pdf =
       chrome_pdf::features::IsOopifPdfEnabled()
           ? !!extensions::mime_handler::MimeHandlerStreamManager::
@@ -856,6 +857,9 @@ bool ReadAnythingUntrustedPageHandler::IsObservingTree(
           ? pdf_frame_util::FindFullPagePdfExtensionHost(contents)
           : pdf_frame_util::FindPdfChildFrame(contents->GetPrimaryMainFrame());
   return pdf_rfh && rfh == pdf_rfh;
+#else
+  return rfh == contents->GetPrimaryMainFrame();
+#endif
 }
 
 bool ReadAnythingUntrustedPageHandler::AreActionsAllowedInTree(
@@ -866,6 +870,7 @@ bool ReadAnythingUntrustedPageHandler::AreActionsAllowedInTree(
     return false;
   }
 
+#if BUILDFLAG(ENABLE_PDF)
   content::WebContents* contents = GetWebContents();
   bool are_contents_pdf =
       chrome_pdf::features::IsOopifPdfEnabled()
@@ -874,6 +879,9 @@ bool ReadAnythingUntrustedPageHandler::AreActionsAllowedInTree(
           : !!pdf_observer_;
 
   return are_contents_pdf || rfh->GetLastCommittedURL().SchemeIsHTTPOrHTTPS();
+#else
+  return rfh->GetLastCommittedURL().SchemeIsHTTPOrHTTPS();
+#endif
 }
 
 void ReadAnythingUntrustedPageHandler::OnLineSpaceChange(
