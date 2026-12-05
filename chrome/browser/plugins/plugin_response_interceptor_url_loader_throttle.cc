@@ -197,6 +197,10 @@ void PluginResponseInterceptorURLLoaderThrottle::WillProcessResponse(
 
   std::string extension_id;
   std::optional<MimeHandlerStreamManager::CachedFallbackBody> cached_body;
+#if BUILDFLAG(ENABLE_PDF)
+  // ROVES: the native-fallback route below targets the built-in PDF viewer,
+  // which does not exist when enable_pdf=false. Without it, application/pdf
+  // takes the generic GetExtensionIdForMimeType() lookup like any other type.
   if (response_head->mime_type == pdf::kPDFMimeType) {
     // A generic MIME handler extension called
     // chrome.mimeHandler.abortAndFallbackToNativeHandler() on a prior
@@ -221,6 +225,7 @@ void PluginResponseInterceptorURLLoaderThrottle::WillProcessResponse(
       }
     }
   }
+#endif  // BUILDFLAG(ENABLE_PDF)
 
   if (extension_id.empty()) {
     extension_id = PluginUtils::GetExtensionIdForMimeType(
@@ -423,9 +428,17 @@ void PluginResponseInterceptorURLLoaderThrottle::WillProcessResponse(
     // every other generic-handler response, skip the cost. On
     // forwarding-pipe creation failure the original source handle is
     // returned via `forwarding_pipe`, so the body is never lost.
-    if (is_for_generic_mime_handler &&
+#if BUILDFLAG(ENABLE_PDF)
+    const bool cache_body_for_pdf_fallback =
+        is_for_generic_mime_handler &&
         original_mime_type == pdf::kPDFMimeType &&
-        chrome_pdf::features::IsOopifPdfEnabled()) {
+        chrome_pdf::features::IsOopifPdfEnabled();
+#else
+    // ROVES: enable_pdf=false has no OOPIF PDF stream pipeline to consume a
+    // cached body, so never create one (mirrors `is_for_oopif_pdf` above).
+    constexpr bool cache_body_for_pdf_fallback = false;
+#endif  // BUILDFLAG(ENABLE_PDF)
+    if (cache_body_for_pdf_fallback) {
       mojo::ScopedDataPipeConsumerHandle forwarding_pipe;
       body_cache = extensions::MimeHandlerBodyCache::Create(
           std::move(consumer_handle), &forwarding_pipe);

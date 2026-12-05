@@ -300,6 +300,42 @@ which also turns off print preview and the out-of-process print backend.
   `chrome/browser/printing`, `components/printing`, `third_party/ink`: 0.
 - **Checked:** `gn gen --root-target=//cef:libcef`. Compile: sharded verify.
 
+#### 7a. Compile fixes for PDF/printing off
+
+Windows run 47411540572, shards 2, 3 and 4, failed to compile three files. Upstream
+154.0.8037.98 assumes these paths exist on desktop. The fix only adds guards
+with Chromium's own buildflags and keeps PDF dependencies conditional.
+
+- `chrome/browser/about_flags.cc`: the `glic-pdf-summarize` entry (uses
+  `features::kPdfGlicSummarize` and `kPdfGlicSummarizeVariations`, both
+  declared only with `ENABLE_PDF`) is now guarded by
+  `!IS_ANDROID && ENABLE_PDF`. The `align-pdf-default-print-settings-with-html`
+  entry (`printing::features`, header included only with `ENABLE_PRINTING`)
+  is now guarded by `ENABLE_PRINTING`. With the flags off, these two
+  chrome://flags entries do not exist.
+- `chrome/browser/plugins/plugin_response_interceptor_url_loader_throttle.cc`:
+  the native-fallback block for `application/pdf` (`pdf::kPDFMimeType`,
+  `chrome_pdf::features`) is guarded by `ENABLE_PDF`. With PDF off,
+  `application/pdf` goes through the generic `GetExtensionIdForMimeType()`
+  lookup like any other MIME type. Body caching for the PDF fallback now uses
+  `cache_body_for_pdf_fallback`, which is `constexpr false` with PDF off. This
+  copies the file's existing `is_for_oopif_pdf` `#if/#else` pattern. Responses
+  that are not PDF behave as before.
+- `chrome/browser/ui/views/user_education/browser_user_education_service.cc`:
+  guard the PDF-only headers and promos with `ENABLE_PDF`. The Ink promos
+  retain their extra `ENABLE_PDF_INK2` guard. The corresponding GN target
+  declares its PDF dependencies only when PDF is enabled.
+- **Checked (no build):** a small `#if` evaluator (Windows desktop flags)
+  listed the PDF/printing-only symbols left in active code. With PDF and
+  printing off, HEAD shows exactly the lines from the CI log
+  (about_flags 11148/11149/11601, throttle 200/218/427/428). After the fix
+  it shows 0. With PDF and printing on, every reference is still compiled
+  (17 and 7), so nothing changes for builds with the flags on. `#if` nesting
+  is balanced. A one-file compile was not possible because `out/roves_shard`
+  has no generated headers. GN generation passed for "//cef:libcef". A
+  static check found all 27 PDF references in the user-education source
+  inside ENABLE_PDF guards. Sharded compilation is pending.
+
 ### 8. DevTools front-end out of the build
 
 Roves uses only the DevTools protocol (CDP: page markers, MCP bridge), never

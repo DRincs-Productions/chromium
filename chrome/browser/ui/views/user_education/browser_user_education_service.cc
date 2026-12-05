@@ -62,7 +62,6 @@
 #include "chrome/browser/ui/views/bookmarks/bookmark_bar_view.h"
 #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_button.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
-#include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/global_media_controls/media_dialog_view.h"
 #include "chrome/browser/ui/views/page_action/page_action_view.h"
@@ -71,7 +70,6 @@
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_icon.h"
 #include "chrome/browser/ui/views/toolbar/pinned_action_toolbar_button.h"
-#include "chrome/browser/ui/views/translate/translate_bubble_view.h"
 #include "chrome/browser/ui/views/user_education/autofill_help_bubble_factory.h"
 #include "chrome/browser/ui/views/user_education/browser_help_bubble.h"
 #include "chrome/browser/ui/views/user_education/browser_ntp_promos.h"
@@ -112,7 +110,6 @@
 #include "components/feature_engagement/public/event_constants.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/lens/lens_features.h"
-#include "components/pdf/browser/pdf_document_helper.h"
 #include "components/safe_browsing/core/common/safebrowsing_referral_methods.h"
 #include "components/saved_tab_groups/public/features.h"
 #include "components/send_tab_to_self/features.h"
@@ -169,8 +166,11 @@
 #include "chrome/browser/ui/webui/extensions_zero_state_promo/zero_state_promo_ui.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-#if BUILDFLAG(ENABLE_PDF_INK2)
+#if BUILDFLAG(ENABLE_PDF)
 #include "chrome/browser/pdf/pdf_help_bubble_handler_factory.h"
+#include "chrome/browser/ui/views/frame/contents_web_view.h"
+#include "chrome/browser/ui/views/translate/translate_bubble_view.h"
+#include "components/pdf/browser/pdf_document_helper.h"
 #endif
 
 namespace {
@@ -1068,6 +1068,7 @@ void MaybeRegisterChromeFeaturePromos(
           .SetBubbleIcon(kLightbulbOutlineIcon)
           .SetBubbleTitleText(IDS_PASSWORD_MANAGER_IPH_CREATE_SHORTCUT_TITLE)));
 
+#if BUILDFLAG(ENABLE_PDF)
   // kIPHPdfGlicSummarizeFeature:
   registry.RegisterFeature(std::move(
       FeaturePromoSpecification::CreateForToastPromo(
@@ -1143,6 +1144,7 @@ void MaybeRegisterChromeFeaturePromos(
                 }
                 return nullptr;
               }))));
+#endif  // BUILDFLAG(ENABLE_PDF)
 
   // kIPHLensOverlayFeature:
   registry.RegisterFeature(std::move(
@@ -1792,6 +1794,7 @@ void MaybeRegisterChromeFeaturePromos(
           .SetMetadata(108, "agale@chromium.org",
                        "Triggered when device is low on memory.")));
 
+#if BUILDFLAG(ENABLE_PDF)
   // kIPHPdfTranslateBubbleFeature
   registry.RegisterFeature(std::move(
       FeaturePromoSpecification::CreateForToastPromo(
@@ -1805,6 +1808,7 @@ void MaybeRegisterChromeFeaturePromos(
           .SetMetadata(153, "danft@chromium.org",
                        "Shows an IPH when a user translates a PDF for the "
                        "first time.")));
+#endif  // BUILDFLAG(ENABLE_PDF)
 
   // kIPHDiscardRingFeature:
   registry.RegisterFeature(std::move(
