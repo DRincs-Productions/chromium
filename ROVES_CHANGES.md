@@ -373,7 +373,7 @@ highlighting) stays.
   `Overlay` included), an empty `kDevtoolsResources`; `devtools_resources.cc`
   compiles against the header. No full build.
 
-### 9. Compose out of the build (2026-12-04, not committed or tagged yet)
+### 9. Compose out of the build (roves.6 compile candidate)
 
 Compose ("Help me write") is the browser's AI writing dialog for text fields:
 a browser feature, not a web platform API. Upstream Chromium 154.0.8037.98
@@ -522,6 +522,22 @@ How `gn gen` was run on the development PC; nothing here is committed.
 - x86 configs fail (`Debuggers\x86\dbghelp.dll` missing); Roves ships x64 only.
 - `cef_create_projects.bat` is not found when started from this agent's shell;
   run `python3 tools\gclient_hook.py` from `src\cef` instead.
+
+### 10. Widevine disabled and compile-only snapshot skipped
+
+The CEF fork uses Chromium 154.0.8037.98's `enable_widevine` flag from
+`third_party/widevine/cdm/widevine.gni`, guarded by upstream in
+`chrome/common/media/cdm_registration.cc`. No new dependencies are needed.
+The Windows GN graph loses `widevine_cdm_component_installer.obj`: 19,830
+to 19,829 direct libcef link inputs. Chromium still needs the buildflags
+header and its generic CDM infrastructure.
+
+Hosted shard 1 of run 47411540572 exceeded its 5h55m timeout. The compile
+check now uses Chromium's `use_v8_context_snapshot=false` from
+`tools/v8_context_snapshot/v8_context_snapshot.gni`. The generated Ninja
+graph confirms the snapshot producer is no longer a CEF compile dependency.
+Full runtime builds keep their snapshot settings. Remote compilation is
+pending.
 
 ## Next candidates (not done yet)
 
