@@ -10,7 +10,9 @@
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/lifetime/termination_notification.h"
-// Roves: printing may be off (enable_printing=false).
+
+#include "printing/buildflags/buildflags.h"
+
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
 #include "chrome/browser/printing/background_printing_manager.h"
 #endif
@@ -22,7 +24,6 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "components/keep_alive_registry/keep_alive_registry.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
-#include "printing/buildflags/buildflags.h"
 
 BrowserManagerService::BrowserManagerService(Profile* profile)
     : ProfileBrowserCollection(profile) {
