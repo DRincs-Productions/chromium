@@ -563,6 +563,45 @@ graph confirms the snapshot producer is no longer a CEF compile dependency.
 Full runtime builds keep their snapshot settings. Remote compilation is
 pending.
 
+## 11. Content-only bootstrap (in progress, user decision 2026-12-06)
+
+Goal: libcef started on Chromium's `//content` layer instead of Chrome's
+browser bootstrap, with the CEF C API and ABI unchanged (cef-rs, welding and
+the Roves player stay as they are; APIs that need Chrome answer "not
+supported"). Behind the CEF GN arg `roves_content_bootstrap`, off by default
+until the player tests pass.
+
+- **Measured** (`gn gen --ide=json`, Windows x64, roves.9, graph walk from
+  `//cef:libcef_static`): today 16,768 targets, 4,539 of them in
+  `//chrome/browser`, 45,080 C++ sources. Without the direct `//chrome` deps
+  (bootstrap, resources, strings, chrome_elf, elevation service) and the
+  extensions deps: 8,593 targets, 5 in `//chrome/browser` (grit headers
+  pulled by `cef_make_headers`), 32,638 C++ sources (-28%, about the size of
+  `headless_shell`: 32,375 objects).
+- **What welding uses** (inventory 2026-12-06): OSR rendering (shared
+  texture and software), input, navigation, process messages, DevTools
+  protocol, cookies, auth and navigation throttles are already content-level
+  in libcef. To redo without Chrome: process startup/shutdown, the browser
+  context and its network context, permission prompts, the tab helpers
+  (zoom, find, web-modal and JS dialogs), download delegate, context menu
+  strings. Task manager, Views, Chrome style, media router, printing,
+  global prefs and component updater become stubs.
+- **Reference, not a base:** CEF's own Alloy bootstrap (deleted in CEF
+  `a461a8972`, Chromium 128) still subclassed Chrome's `Profile` and
+  `BrowserProcess` and linked `//chrome:dependencies`; it is read for the
+  CEF hook points only.
+- **Libraries evaluated:**
+  - Adopted: `//headless:headless_browser` (+128 C++ sources, no
+    `//chrome`): `HeadlessRequestContextManager` (network context, cache,
+    cookies, proxy, cert verifier), `HeadlessBrowserContextOptions`,
+    client hints and DevTools manager delegates, maintained upstream with
+    Headless. Components: `zoom`, `find_in_page`, `javascript_dialogs`,
+    `web_modal`, `embedder_support`, `prefs`.
+  - Rejected: `//content/shell:content_shell_lib` (+3,072 C++ sources,
+    test-oriented).
+  - Rejected: Headless' permission manager (it denies everything; Roves
+    needs the prompt forwarded to the player).
+
 ## Next candidates (not done yet)
 
 - GN args (in the CEF repository, `tools/gn_args.py`): printing/print preview,
