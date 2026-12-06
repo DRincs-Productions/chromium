@@ -84,6 +84,7 @@ base::RepeatingCallbackList<void(bool)>& GetClosingAllBrowsersCallbackList() {
   return *callback_list;
 }
 
+#if BUILDFLAG(ENABLE_SESSION_SERVICE)
 // Saves the number of tabs and windows per profile to prefs before restart.
 void SavePreRestartTabWindowCounts() {
   if (!base::FeatureList::IsEnabled(features::kRecordTabWindowDiffOnRestart)) {
@@ -140,6 +141,7 @@ void SavePreRestartTabWindowCounts() {
     }
   }
 }
+#endif  // BUILDFLAG(ENABLE_SESSION_SERVICE)
 
 // Forward declaration.
 void TryToCloseBrowsersForProfile(
