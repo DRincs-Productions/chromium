@@ -601,6 +601,27 @@ until the player tests pass.
     test-oriented).
   - Rejected: Headless' permission manager (it denies everything; Roves
     needs the prompt forwarded to the player).
+- **Status 2026-12-06** (CEF branch `roves/content-bootstrap`, compile check
+  on `roves/verify-content`, 16 shards): `gn gen` passes with the flag on
+  (33,461 targets); the graph from `//cef:libcef` has 9,001 targets and
+  33,942 C++ sources (46,015 with the Chrome bootstrap); the only
+  `//chrome/browser` targets left are `hang_monitor` and grit resources.
+  Shared libcef code is guarded with `BUILDFLAG(ROVES_CONTENT_BOOTSTRAP)`;
+  with the flag off the preprocessed code is unchanged (checked file by
+  file). Components reused instead of Chrome code: content shell's
+  `ShellFileSelectHelper` (file chooser), `zoom::ZoomController` and
+  `find_in_page::FindTabHelper` (tab helpers), `content::MediaCaptureDevices`,
+  `views::DesktopTestViewsDelegate`, `color::AddComponentsColorMixers`,
+  `ContentBrowserClient::GetAcceptLangs`. Media router and task manager are
+  CEF-API stubs (no provider, no task manager); DevTools windows, print
+  preview, Chrome style, spell check and the component updater answer
+  "not supported".
+- **Still open** (TODO.md): macOS and Linux toolkit setup (ViewsDelegate,
+  LinuxUi), resource paks without `//chrome:packed_resources`, a
+  PrefService and content settings in the Roves browser context, permission
+  prompts forwarded to the client, the `--remote-debugging-port` HTTP server
+  (not used by the Roves MCP bridge), and the player test against the built
+  CEF (`CEF_PATH`).
 
 ## Next candidates (not done yet)
 

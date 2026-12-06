@@ -213,3 +213,22 @@ in the `roves-diagnostics`/`roves-playtest` skills and the wiki.
 - Web Speech recognition: Google service removed; later a local engine
   through Roves.
 - WebAuthn, FedCM: their Chrome UI cannot appear; remove the UI, keep the APIs.
+
+## Content-only bootstrap: open work (2026-12-06)
+
+State in `ROVES_CHANGES.md` change 11 (CEF branch `roves/content-bootstrap`,
+GN arg `roves_content_bootstrap`). Before the flag can become the default:
+
+- Compile check on `roves/verify-content` until all 16 shards are green, then
+  a link and the player test with the built CEF (`CEF_PATH`).
+- macOS: a ViewsDelegate (today `DesktopTestViewsDelegate` on Windows and
+  Linux only) and the `native_widget_mac` setup; Linux: LinuxUi/toolkit setup.
+- Resource paks without `//chrome:packed_resources` (+3,058 targets): repack
+  only the content, blink, ui and CEF paks the browser loads.
+- A `PrefService` and `HostContentSettingsMap` in `RovesBrowserContext`
+  (today `GetPrefs()`/`GetHostContentSettingsMap()` return null and the
+  preference APIs answer "not supported").
+- Permission prompts forwarded to the client (`CefPermissionHandler`) instead
+  of Chrome's prompt.
+- `--remote-debugging-port` HTTP server (content's DevTools HTTP handler);
+  not needed by the Roves MCP bridge, which uses the CEF DevTools API.
