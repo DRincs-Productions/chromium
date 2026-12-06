@@ -89,8 +89,10 @@ void LogDecision(ReadAnythingOmniboxChipDecision decision) {
   base::UmaHistogramEnumeration(kOmniboxDecisionHistogram, decision);
 }
 
-#if BUILDFLAG(ENABLE_PDF)
+// Roves: defined without enable_pdf too, for SetMinPdfTextLengthForTesting().
 size_t g_min_pdf_text_length_for_omnibox = 1100;
+
+#if BUILDFLAG(ENABLE_PDF)
 constexpr float kMaxNonAlphaFraction = 0.33;
 
 bool IsMostlyAlphaChars(const std::u16string& text) {
@@ -140,13 +142,11 @@ void RunPdfDistillableHeuristic(
 }
 #endif
 
-pdf::PDFDocumentHelper* GetPdf(content::WebContents& contents) {
 #if BUILDFLAG(ENABLE_PDF)
+pdf::PDFDocumentHelper* GetPdf(content::WebContents& contents) {
   return pdf::PDFDocumentHelper::MaybeGetForWebContents(contents);
-#else
-  return nullptr;
-#endif
 }
+#endif
 
 void OnReadabilityDecision(base::OnceCallback<void(bool)> result_callback,
                            bool should_show) {
@@ -178,10 +178,12 @@ void OnOptimizationGuideDecision(
 
   // This check is already done in CheckIfShouldSuggestReadingMode but it's
   // possible that the page was not detected as a PDF yet so check again.
+#if BUILDFLAG(ENABLE_PDF)
   if (auto* pdf_helper = GetPdf(*contents)) {
     RunPdfDistillableHeuristic(pdf_helper, std::move(result_callback));
     return;
   }
+#endif
 
   switch (decision) {
     case optimization_guide::OptimizationGuideDecision::kFalse:
@@ -432,10 +434,12 @@ void ReadAnythingEntryPointController::CheckIfShouldSuggestReadingMode(
   // But since PDFs are distilled via Screen2x, use a custom heuristic to
   // determine if the PDF will distill well with RM.
   content::WebContents* contents = bwi->GetActiveTabInterface()->GetContents();
+#if BUILDFLAG(ENABLE_PDF)
   if (auto* pdf_helper = GetPdf(*contents)) {
     RunPdfDistillableHeuristic(pdf_helper, std::move(result_callback));
     return;
   }
+#endif
 
   auto* optimization_guide_decider =
       OptimizationGuideKeyedServiceFactory::GetForProfile(bwi->GetProfile());

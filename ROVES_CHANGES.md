@@ -347,6 +347,19 @@ its normal WebContents path and retains its HTTP/HTTPS action policy when PDF
 support is disabled. Reuses Chromium's compile flags and existing fallback
 paths without new dependencies. Sharded compilation is pending.
 
+#### 7c. Reading Mode entry point without PDF (roves.9)
+
+Windows run 47636295824, shard 3, failed in
+`chrome/browser/ui/read_anything/read_anything_entry_point_controller.cc`:
+`GetPdf()` returned `pdf::PDFDocumentHelper*` and its callers ran
+`RunPdfDistillableHeuristic()`, both declared only with `ENABLE_PDF`.
+`GetPdf()` and its two call sites are now inside `ENABLE_PDF`, as the heuristic
+already was. `g_min_pdf_text_length_for_omnibox` stays defined in both builds
+because `SetMinPdfTextLengthForTesting()` is declared unconditionally in the
+header. With PDF on, the code is unchanged. With PDF off, Reading Mode goes
+straight to the optimization guide and Readability checks, which is what the
+old `nullptr` return did. Sharded compilation is pending.
+
 ### 8. DevTools front-end out of the build
 
 Roves uses only the DevTools protocol (CDP: page markers, MCP bridge), never
