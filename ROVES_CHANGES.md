@@ -631,7 +631,9 @@ until the player tests pass.
 - **Views without test code:** `RovesViewsDelegate` picks the native widget
   as `DesktopTestViewsDelegate` does (`//ui/views:test_support` is testonly
   and cannot be linked into libcef); it also covers macOS.
-- **Still open** (TODO.md): Linux toolkit setup (LinuxUi), resource paks
+- **Linux toolkit:** `ui::LinuxUi` from `//ui/linux:linux_ui_factory`
+  (theme, font settings, cursor theme), set up as in content shell.
+- **Still open** (TODO.md): Linux/macOS compile checks, resource paks
   without `//chrome:packed_resources`, a PrefService and content settings in
   the Roves browser context, the `--remote-debugging-port` HTTP server
   (not used by the Roves MCP bridge), and the player test against the built

@@ -221,8 +221,12 @@ GN arg `roves_content_bootstrap`). Before the flag can become the default:
 
 - Compile check on `roves/verify-content` until all 16 shards are green, then
   a link and the player test with the built CEF (`CEF_PATH`).
-- Linux: LinuxUi/toolkit setup; macOS: check CefWindow on the CI runner
-  (`RovesViewsDelegate` leaves the default `NativeWidgetMac`).
+- Linux and macOS are not compile-checked yet (the sharded verify is
+  Windows only): `ui::LinuxUi` comes from `//ui/linux:linux_ui_factory` as in
+  content shell; the freedesktop dark-mode portal (Chrome's
+  `DarkModeManagerLinux`, in `//chrome/browser`) and the Linux `os_crypt`
+  config are not set up. macOS: check CefWindow (`RovesViewsDelegate` leaves
+  the default `NativeWidgetMac`).
 - Resource paks without `//chrome:packed_resources` (+3,058 targets): repack
   only the content, blink, ui and CEF paks the browser loads.
 - A `PrefService` and `HostContentSettingsMap` in `RovesBrowserContext`
