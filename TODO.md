@@ -238,3 +238,24 @@ GN arg `roves_content_bootstrap`). Before the flag can become the default:
   content settings once the PrefService exists, if games need it.
 - `--remote-debugging-port` HTTP server (content's DevTools HTTP handler);
   not needed by the Roves MCP bridge, which uses the CEF DevTools API.
+
+## Sharded distribution on GitHub runners (2026-12-07)
+
+CEF `roves-package.yml` (push `roves/package` or `roves/package-content`)
+builds the cef-rs zip in 20 compile shards plus one link job and attaches it
+to a draft release. Open:
+
+- First run: confirm every shard fits 6 hours and the link job finishes
+  (Rust crates, V8 context snapshot and the libcef link run there). Then try
+  the zip in the Roves player with `CEF_PATH` before publishing a draft.
+- The content variant cannot finish `make_distrib.py --minimal` until the
+  resource paks exist without `//chrome:packed_resources` (see the section
+  above): `chrome_100_percent.pak`, `resources.pak` and `locales/` are
+  required files of the Windows distribution.
+- It is a release build without ThinLTO and PGO (the official configuration
+  would move most code generation into the final link, which does not fit
+  one hosted runner). Measure the runtime cost against the official CEF
+  build with the Roves fluidity scenes; if it matters, link on a larger
+  runner or split ThinLTO's backend.
+- Split shards by measured cost (the `package-ninja-log-*` artifacts) instead
+  of by object count; the longest verify shard took 3 h 55 min.
