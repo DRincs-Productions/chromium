@@ -221,14 +221,16 @@ GN arg `roves_content_bootstrap`). Before the flag can become the default:
 
 - Compile check on `roves/verify-content` until all 16 shards are green, then
   a link and the player test with the built CEF (`CEF_PATH`).
-- macOS: a ViewsDelegate (today `DesktopTestViewsDelegate` on Windows and
-  Linux only) and the `native_widget_mac` setup; Linux: LinuxUi/toolkit setup.
+- Linux: LinuxUi/toolkit setup; macOS: check CefWindow on the CI runner
+  (`RovesViewsDelegate` leaves the default `NativeWidgetMac`).
 - Resource paks without `//chrome:packed_resources` (+3,058 targets): repack
   only the content, blink, ui and CEF paks the browser loads.
 - A `PrefService` and `HostContentSettingsMap` in `RovesBrowserContext`
   (today `GetPrefs()`/`GetHostContentSettingsMap()` return null and the
-  preference APIs answer "not supported").
-- Permission prompts forwarded to the client (`CefPermissionHandler`) instead
-  of Chrome's prompt.
+  preference APIs answer "not supported"; the Roves player does not call
+  them). Both libraries are already in the graph; Headless'
+  `HeadlessBrowserImpl::CreatePrefService` shows the `JsonPrefStore` setup.
+- Permission decisions are kept for the session only; persist them in
+  content settings once the PrefService exists, if games need it.
 - `--remote-debugging-port` HTTP server (content's DevTools HTTP handler);
   not needed by the Roves MCP bridge, which uses the CEF DevTools API.

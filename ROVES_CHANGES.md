@@ -616,10 +616,24 @@ until the player tests pass.
   CEF-API stubs (no provider, no task manager); DevTools windows, print
   preview, Chrome style, spell check and the component updater answer
   "not supported".
-- **Still open** (TODO.md): macOS and Linux toolkit setup (ViewsDelegate,
-  LinuxUi), resource paks without `//chrome:packed_resources`, a
-  PrefService and content settings in the Roves browser context, permission
-  prompts forwarded to the client, the `--remote-debugging-port` HTTP server
+- **Permissions:** `RovesPermissionManager` (content's `PermissionControllerDelegate`) sends the types Chrome prompts for to
+  `CefPermissionHandler::OnShowPermissionPrompt` with the same CEF permission
+  bits as `permission_prompt.cc`, keeps the answer for the session per
+  origin, and answers the other types with Chrome's defaults
+  (`content_settings_registry.cc`): granted (MIDI, sanitized clipboard
+  write, screen wake lock, sensors, background sync/fetch, payment handler,
+  protected media; persistent storage too, so a game's saves are not
+  evicted) or denied. Evaluated and rejected: `//components/permissions`
+  (+366 targets, +1,469 C++ sources of prompt UI, prediction and
+  auto-blocking that an embedder forwarding every prompt does not use);
+  Headless' manager answers "ask" to everything. Camera, microphone and
+  screen capture keep CEF's content-level `OnRequestMediaAccessPermission`.
+- **Views without test code:** `RovesViewsDelegate` picks the native widget
+  as `DesktopTestViewsDelegate` does (`//ui/views:test_support` is testonly
+  and cannot be linked into libcef); it also covers macOS.
+- **Still open** (TODO.md): Linux toolkit setup (LinuxUi), resource paks
+  without `//chrome:packed_resources`, a PrefService and content settings in
+  the Roves browser context, the `--remote-debugging-port` HTTP server
   (not used by the Roves MCP bridge), and the player test against the built
   CEF (`CEF_PATH`).
 
