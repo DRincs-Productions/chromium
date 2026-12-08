@@ -243,11 +243,13 @@ GN arg `roves_content_bootstrap`). Before the flag can become the default:
 
 CEF `roves-package.yml` (push `roves/package` or `roves/package-content`)
 builds the cef-rs zip in 20 compile shards plus one link job and attaches it
-to a draft release. Open:
+to a public pre-release (never "latest"), with the link PDBs as an artifact.
+Open:
 
-- First run: confirm every shard fits 6 hours and the link job finishes
-  (Rust crates, V8 context snapshot and the libcef link run there). Then try
-  the zip in the Roves player with `CEF_PATH` before publishing a draft.
+- Done 2026-12-08: every shard fits 6 hours and the link job finishes. The
+  first zip failed in the player only with the sandbox on (ROVES_CHANGES.md
+  section 12, field trial testing config); rebuild with the fix, then test
+  the zip in the Roves player CI (`CEF_PATH`) and on real hardware.
 - The content variant cannot finish `make_distrib.py --minimal` until the
   resource paks exist without `//chrome:packed_resources` (see the section
   above): `chrome_100_percent.pak`, `resources.pak` and `locales/` are

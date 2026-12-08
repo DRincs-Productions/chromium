@@ -647,6 +647,34 @@ until the player tests pass.
   (not used by the Roves MCP bridge), and the player test against the built
   CEF (`CEF_PATH`).
 
+## 12. Field trial testing config off in every build (2026-12-08)
+
+The first sharded package (`cef_binary_154.0.34+roves.9`, Chrome variant)
+linked and ran with `--no-sandbox`, but in the Roves player every sandboxed
+subprocess died while the CEF bootstrap loaded the client DLL (`Failed to
+load play.dll with error: 1114`). Loader snaps under cdb showed
+`user32.dll` failing `DLL_PROCESS_ATTACH` in the Storage Service (sandbox
+`kService`, win32k lockdown); with the official CEF the same `play.dll`
+initializes `user32.dll` there.
+
+Cause: CEF sets `disable_fieldtrial_testing_config=true` only when
+`is_official_build` is true. Our package builds are not official (no
+ThinLTO/PGO), so Chromium applied every study of
+`testing/variations/fieldtrial_testing_config.json`, among them
+`WinSboxNoFakeGdiInit`: without the fake GDI initialization
+(`SandboxWin::AddWin32kLockdownPolicy`, `sandbox/policy/win/sandbox_win.cc`)
+user32 cannot start in a win32k-locked process. Confirmed at runtime with
+`--disable-field-trial-config`: sandboxed, accelerated frames
+(`dx12-shared-handle`), WebGL2/WebGPU on the GPU, 60 fps, local storage kept
+between launches.
+
+Fix (CEF `tools/gn_args.py`): `disable_fieldtrial_testing_config=true` for
+every Roves build, so a non-official build behaves like the published one.
+A profile written by a build with the test studies can hit
+`DUMP_WILL_BE_NOTREACHED` in
+`components/search_engines/template_url_prepopulate_data_resolver.cc`
+(keywords DB "rollback"); start such tests with a fresh cache directory.
+
 ## Next candidates (not done yet)
 
 - GN args (in the CEF repository, `tools/gn_args.py`): printing/print preview,
