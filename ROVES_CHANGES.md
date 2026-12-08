@@ -238,6 +238,14 @@ library (`components/metrics/structured`, 28 sources) still compiles.
   `BrowserWindowInterface`, whose header arrived only through the session
   service headers. **Kept**; the header is now included directly (this fork,
   tag `154.0.8037.98-roves.3`).
+- `enable_session_service=false`, `enable_bound_session_credentials=false`
+  and `enable_media_remoting=false` (section 3) compile but do not link:
+  the first link of libcef (sharded package build, 2026-12-08) found
+  undefined symbols of `SessionService`, `SessionRestore`, `ExitTypeService`,
+  `UnexportableKeyServiceFactory` and `CastRemotingConnector`, called without
+  a guard from `GlobalFeatures`, `ProfileImpl`, the tab strip, startup,
+  lifetime and media router code. Upstream turns them off only on Android.
+  **Reverted** (CEF fork); every arg above was checked by compiling only.
 
 ### Checked against the build inputs (2026-12-04)
 
