@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//chrome/browser/buildflags.gni")
+import("//printing/buildflags/buildflags.gni")
 
 source_set("cocoa") {
   public = [
@@ -141,7 +142,6 @@ source_set("cocoa") {
     "//chrome/browser/mac",
     "//chrome/browser/notifications",
     "//chrome/browser/prefs",
-    "//chrome/browser/printing",
     "//chrome/browser/profiles",
     "//chrome/browser/profiles:misc",
     "//chrome/browser/profiles:profile_manager",
@@ -195,6 +195,13 @@ source_set("cocoa") {
     "//ui/snapshot",
     "//ui/views",
   ]
+
+  deps += [ "//printing/buildflags" ]
+  if (enable_printing) {
+    # Roves builds without printing: the AppleScript "print" command then
+    # reports that printing could not start (tab_applescript.mm).
+    deps += [ "//chrome/browser/printing" ]
+  }
 
   if (enable_updater) {
     public += [ "keystone_infobar_delegate.h" ]

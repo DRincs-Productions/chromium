@@ -13,7 +13,6 @@
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/devtools/features.h"
-#include "chrome/browser/printing/print_view_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
@@ -21,6 +20,11 @@
 #include "chrome/common/url_constants.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
+#include "printing/buildflags/buildflags.h"
+
+#if BUILDFLAG(ENABLE_PRINTING)
+#include "chrome/browser/printing/print_view_manager.h"
+#endif
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
@@ -294,9 +298,14 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
     return;
   }
 
+#if BUILDFLAG(ENABLE_PRINTING)
   bool initiated =
       printing::PrintViewManager::FromWebContents(_webContents.get())
           ->PrintNow(_webContents->GetPrimaryMainFrame());
+#else
+  // Roves: built without printing.
+  bool initiated = false;
+#endif
   if (!initiated) {
     AppleScript::SetError(AppleScript::Error::kInitiatePrinting);
   }

@@ -708,6 +708,13 @@ runs on ubuntu-24.04 and macos-26 (pushes to `roves/package-linux` and
   `gn_all` (a first attempt imported `chrome/common/features.gni` there, which
   broke CEF's `build.patch` context).
 
+- macOS: `//chrome/browser/ui/cocoa` always depended on
+  `//chrome/browser/printing`, which does not exist with
+  `enable_printing=false` (change 7), so `gn gen` failed on
+  macOS. The dependency is now conditional, and the AppleScript "print"
+  command of a tab (`applescript/tab_applescript.mm`) reports that printing
+  could not start when printing is not built.
+
 ## Next candidates (not done yet)
 
 - GN args (in the CEF repository, `tools/gn_args.py`): printing/print preview,
