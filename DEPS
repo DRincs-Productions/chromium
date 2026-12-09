@@ -2551,6 +2551,24 @@ deps = {
       'dep_type': 'cipd',
   },
 
+  # Roves: needed on Linux only, to build libcef. CEF links its test helpers
+  # (libcef_test_support, part of the CEF C API) into libcef, and on Linux
+  # //base/test:test_support data-depends on these fonts. They are build
+  # inputs only: make_distrib does not ship them.
+  'src/third_party/test_fonts/test_fonts': {
+      'dep_type': 'gcs',
+      'condition': 'checkout_linux and non_git_source',
+      'bucket': 'chromium-fonts',
+      'objects': [
+          {
+              'object_name': '9c07d19d9c5ee1ff94f717e6fb17e0c8c354e6f9',
+              'sha256sum': 'f0e9628f9e43e3f3476cde06a1849058de460e0e037b7449ce0d42b9a73c37d5',
+              'size_bytes': 33413117,
+              'generation': 1775663926405386
+          },
+      ],
+  },
+
   'src/third_party/text-fragments-polyfill/src':
     Var('chromium_git') + '/external/github.com/GoogleChromeLabs/text-fragments-polyfill.git' + '@' + 'abc6ed408b3f20e91d9cbda9977748459f5e3877',
 
