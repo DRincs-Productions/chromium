@@ -715,6 +715,15 @@ runs on ubuntu-24.04 and macos-26 (pushes to `roves/package-linux` and
   command of a tab (`applescript/tab_applescript.mm`) reports that printing
   could not start when printing is not built.
 
+- Linux: CEF links its test helpers (`libcef_test_support`, which back C API
+  functions of `cef_test_helpers.h`) into libcef, and on Linux
+  `//base/test:test_support` data-depends on `//third_party/test_fonts`
+  (through `third_party/test_fonts/fontconfig:test_support`). The link stopped
+  on the missing `Ahem.ttf`. Removing the helpers would change the CEF C API,
+  so the `third_party/test_fonts/test_fonts` checkout (change 1 dropped it) is
+  back for Linux only (`checkout_linux`); the fonts are build inputs and are
+  not in the distribution.
+
 ## Next candidates (not done yet)
 
 - GN args (in the CEF repository, `tools/gn_args.py`): printing/print preview,
