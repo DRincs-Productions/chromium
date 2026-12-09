@@ -724,6 +724,27 @@ runs on ubuntu-24.04 and macos-26 (pushes to `roves/package-linux` and
   back for Linux only (`checkout_linux`); the fonts are build inputs and are
   not in the distribution.
 
+## 14. Official allocator settings in Release builds (2026-12-09)
+
+Comparison on this PC (GTX 1050, visual-novel-template, 60 s from launch,
+same Roves player `play.exe` built by CI once with the official CEF 154.0.34
+and once with `cef_binary_154.0.34+roves.9`, three alternated runs): the
+Roves CEF used about 2.2x the CPU time (65-107 s against 30-50 s summed over
+the processes), the GPU process about 3x and the renderer about 3.4x, with
+about 70 MB more working set. Frame intervals were similar.
+
+Cause found in CEF `tools/gn_args.py` (`GetConfigArgs`): for builds that are
+not official, CEF turns on BackupRefPtr debugging aids. On Windows that is
+`enable_backup_ref_ptr_instance_tracer=true`, a global table of every live
+`raw_ptr`/`raw_ref`. On Linux it keeps PartitionAlloc-Everywhere and
+BackupRefPtr, which official CEF builds turn off (CEF issues #3061, #3095).
+Our package builds are Release but not official (no ThinLTO/PGO), so they got
+the debugging configuration.
+
+Fix (CEF fork, `tools/gn_args.py`): Release builds that are not ASan take
+the allocator settings of an official build; Debug and ASan keep CEF's
+behavior. To be measured again on the next Windows package.
+
 ## Next candidates (not done yet)
 
 - GN args (in the CEF repository, `tools/gn_args.py`): printing/print preview,
