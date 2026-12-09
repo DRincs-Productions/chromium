@@ -686,8 +686,9 @@ runs on ubuntu-24.04 and macos-26 (pushes to `roves/package-linux` and
 - Root `BUILD.gn`: the Linux part of `gn_all` adds
   `//chrome/tools/service_discovery_sniffer`, which depends on
   `//chrome/browser/local_discovery`; with `enable_service_discovery=false`
-  (change 3) that file asserts at `gn gen`. The sniffer is now added only when
-  service discovery is on.
+  (change 3) that file asserts at `gn gen`. The sniffer is no longer in
+  `gn_all` (a first attempt imported `chrome/common/features.gni` there, which
+  broke CEF's `build.patch` context).
 
 ## Next candidates (not done yet)
 
