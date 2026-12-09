@@ -186,6 +186,15 @@ config("skia_library_config") {
     "SK_DISABLE_LEGACY_PNG_WRITEBUFFER",
   ]
 
+  if (skia_support_gpu) {
+    # Roves: PrecompileContext::precompile(serialized key) returns false unless
+    # Skia is built with SK_ENABLE_PRECOMPILE (Skia's own BUILD.gn sets it with
+    # skia_enable_precompile, on by default; Chromium did not). Only
+    # PrecompileContext.cpp reads it; its sources are already in the build.
+    # Needed by gpu/command_buffer/service/roves_pipeline_keys.cc.
+    defines += [ "SK_ENABLE_PRECOMPILE" ]
+  }
+
   if (use_blink) {
     defines += [ "SK_TYPEFACE_FACTORY_FONTATIONS" ]
   }

@@ -523,12 +523,30 @@ content in a hidden page did not reproduce it (Roves player README).
   a fixed list of Chrome's common pipelines (`--enable-skia-graphite-precompilation`);
   it cannot know a game's combinations of clip, MSAA and render step. The
   recorded keys are exact.
-- **Checked:** the code was checked against the Skia/base APIs of this
-  revision by reading them. **Not compiled yet**: the GitHub-hosted verify
-  (`roves-verify.yml`) was busy with another run; compile
-  `gpu/command_buffer/service:gles2_sources`, `gpu/ipc/service` and
-  `content/browser` there next. Then measure on the Roves player (cold cache,
-  first open of the settings dialog, against `prepare()`).
+- **Checked (2026-12-09):** compiled in package build `roves.9`
+  (`roves-package-chrome-7`). First run on the Roves player (CI build of
+  Roves `910ad3a4369`, NVIDIA GTX 1050, 60 Hz, visual-novel-template, fresh
+  cache dir, Settings opened through CDP): recording with
+  `--disable-gpu-sandbox` wrote 28 keys (1956 bytes) for the menu and the
+  dialog; the sandboxed GPU process read them, but logged
+  `Roves: precompiled 0 of 28 Graphite pipelines in 0 ms`.
+- **Fix: `SK_ENABLE_PRECOMPILE` (2026-12-09).** `PrecompileContext::precompile`
+  (`third_party/skia/src/gpu/graphite/PrecompileContext.cpp`) returns false
+  unless Skia is compiled with `SK_ENABLE_PRECOMPILE`. Skia's own `BUILD.gn`
+  defines it (`skia_enable_precompile`, on by default); Chromium's
+  `//skia/BUILD.gn` compiles the precompile sources but never defined it, as
+  Chrome only uses the `PaintOptions` path of `graphite_precompile.cc`.
+  `skia_library_config` (Skia's own sources only, not its dependents) now
+  defines it when Skia supports the GPU. Only `PrecompileContext.cpp` reads it
+  and no public header changes with it; Skia itself is still not modified.
+  `PrecompileContext.cpp` compiled locally with the define. To measure next on
+  a package with this change (cold first open: none vs precompile).
+- **First-open measurements so far (before the fix, so precompile had no
+  effect):** longest `requestAnimationFrame` interval in the 1.5 s after the
+  click, fresh cache, 3 launches: 83, 83, 267 ms without keys, 117 and 83 ms
+  with the keys (one launch lost its CDP target). Long animation frames
+  (script) of 78-99 ms in every launch: the game's own React render of the
+  dialog, which precompilation cannot remove.
 
 ## Candidates still under review
 
