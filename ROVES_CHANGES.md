@@ -547,6 +547,14 @@ content in a hidden page did not reproduce it (Roves player README).
   with the keys (one launch lost its CDP target). Long animation frames
   (script) of 78-99 ms in every launch: the game's own React render of the
   dialog, which precompilation cannot remove.
+- **Measured with the fix (package `roves.12`, same setup, 2026-12-09):**
+  the sandboxed GPU process logs `Roves: precompiled 25 of 27 Graphite
+  pipelines in ~278 ms` (keys recorded again with this build: 27). Longest
+  frame of the first open, 3 cold launches: 83, 83, 100 ms without keys;
+  67, 117, 83 ms with precompile. Long animation frames stay at 80-140 ms in
+  both cases, so the stall is mainly the page's own main-thread work, not
+  pipeline compilation. No product use for now; to measure again on a build
+  without the BackupRefPtr instance tracer (change 14), which inflated CPU.
 
 ## Candidates still under review
 
