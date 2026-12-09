@@ -675,6 +675,20 @@ A profile written by a build with the test studies can hit
 `components/search_engines/template_url_prepopulate_data_resolver.cc`
 (keywords DB "rollback"); start such tests with a fresh cache directory.
 
+## 13. Linux x64 and macOS arm64 packages (2026-12-09)
+
+The sharded package build (CEF `roves/build.py`, `roves-package.yml`) now also
+runs on ubuntu-24.04 and macos-26 (pushes to `roves/package-linux` and
+`roves/package-macos`). Fixes the Windows build never hit:
+
+- Linux GN args need `use_sysroot=true` (CEF's recommended args turn it off
+  for local builds), with the x64 sysroot installed before `gn gen`.
+- Root `BUILD.gn`: the Linux part of `gn_all` adds
+  `//chrome/tools/service_discovery_sniffer`, which depends on
+  `//chrome/browser/local_discovery`; with `enable_service_discovery=false`
+  (change 3) that file asserts at `gn gen`. The sniffer is now added only when
+  service discovery is on.
+
 ## Next candidates (not done yet)
 
 - GN args (in the CEF repository, `tools/gn_args.py`): printing/print preview,
