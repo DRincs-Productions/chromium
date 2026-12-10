@@ -298,6 +298,7 @@ static const char* const kSwitchNames[] = {
     switches::kDisableSkiaGraphitePrecompilation,
     switches::kRovesPrecompilePipelineKeys,
     switches::kRovesRecordPipelineKeys,
+    switches::kRovesPrecompilePaints,
     switches::kDisableLowEndDeviceMode,
     switches::kProfilingAtStart,
     switches::kProfilingFile,

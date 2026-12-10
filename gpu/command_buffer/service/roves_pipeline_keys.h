@@ -26,9 +26,12 @@ class GraphiteSharedContext;
 // PrecompileContext::precompile() to replay.
 namespace roves {
 
-// Reads the keys named by --roves-precompile-pipeline-keys and opens the file
-// named by --roves-record-pipeline-keys. Called once in the GPU process before
-// its sandbox starts (a sandboxed GPU process cannot open files). Without the
+// Reads the keys named by --roves-precompile-pipeline-keys and the paint cases
+// named by --roves-precompile-paints (a JSON description of paints, draw types
+// and render passes for skgpu::graphite::Precompile, the API Chromium's
+// graphite_precompile.cc uses), and opens the file named by
+// --roves-record-pipeline-keys. Called once in the GPU process before its
+// sandbox starts (a sandboxed GPU process cannot open files). Without the
 // switches it does nothing.
 GPU_GLES2_EXPORT void PipelineKeysPreSandboxStartup(
     const base::CommandLine& command_line);
@@ -38,8 +41,8 @@ GPU_GLES2_EXPORT void PipelineKeysPreSandboxStartup(
 GPU_GLES2_EXPORT void ConfigurePipelineKeyRecording(
     skgpu::graphite::ContextOptions& options);
 
-// Precompiles the keys read at startup on background threads. Only the first
-// call with keys does anything.
+// Precompiles the keys and paint cases read at startup on background threads.
+// Only the first call with something to precompile does anything.
 GPU_GLES2_EXPORT void StartPipelineKeyPrecompilation(
     GraphiteSharedContext* context);
 

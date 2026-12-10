@@ -11,6 +11,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/memory/ref_counted.h"
 #include "base/no_destructor.h"
@@ -32,11 +34,20 @@
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "base/values.h"
 #include "gpu/command_buffer/service/gpu_switches.h"
 #include "gpu/command_buffer/service/graphite_shared_context.h"
+#include "third_party/skia/include/core/SkBlendMode.h"
+#include "third_party/skia/include/core/SkColorType.h"
 #include "third_party/skia/include/core/SkData.h"
 #include "third_party/skia/include/gpu/graphite/ContextOptions.h"
 #include "third_party/skia/include/gpu/graphite/PrecompileContext.h"
+#include "third_party/skia/include/gpu/graphite/precompile/PaintOptions.h"
+#include "third_party/skia/include/gpu/graphite/precompile/Precompile.h"
+#include "third_party/skia/include/gpu/graphite/precompile/PrecompileColorFilter.h"
+#include "third_party/skia/include/gpu/graphite/precompile/PrecompileImageFilter.h"
+#include "third_party/skia/include/gpu/graphite/precompile/PrecompileMaskFilter.h"
+#include "third_party/skia/include/gpu/graphite/precompile/PrecompileShader.h"
 
 namespace gpu::roves {
 namespace {
@@ -56,6 +67,211 @@ constexpr size_t kMaxPrecompileTasks = 4;
 
 using Key = std::vector<uint8_t>;
 using Keys = std::vector<Key>;
+
+using skgpu::graphite::DrawTypeFlags;
+using skgpu::graphite::PaintOptions;
+using skgpu::graphite::RenderPassProperties;
+
+// One entry of a paints file: Skia's combinatorial precompilation
+// (skgpu::graphite::Precompile, as Chromium's graphite_precompile.cc uses it)
+// of a paint for some draw types and render passes.
+struct PaintCase {
+  PaintOptions paint;
+  uint16_t draw_types = DrawTypeFlags::kNone;
+  // Also precompile the variants drawn inside an analytic (rounded) clip.
+  bool clip = false;
+  std::vector<RenderPassProperties> passes;
+};
+using PaintCases = std::vector<PaintCase>;
+
+constexpr int64_t kMaxPaintsFileSize = 1024 * 1024;
+constexpr int kPaintsFormatVersion = 1;
+
+std::optional<SkBlendMode> BlendModeNamed(std::string_view name) {
+  for (int i = 0; i < kSkBlendModeCount; ++i) {
+    const auto mode = static_cast<SkBlendMode>(i);
+    if (name == SkBlendMode_Name(mode)) {
+      return mode;
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<uint16_t> DrawTypeNamed(std::string_view name) {
+  static constexpr struct {
+    std::string_view name;
+    uint16_t flags;
+  } kDrawTypes[] = {
+      {"bitmap_text_mask", DrawTypeFlags::kBitmapText_Mask},
+      {"bitmap_text_color", DrawTypeFlags::kBitmapText_Color},
+      {"sdf_text", DrawTypeFlags::kSDFText},
+      {"circular_arc", DrawTypeFlags::kCircularArc},
+      {"analytic_rrect", DrawTypeFlags::kAnalyticRRect},
+      {"per_edge_aa_quad", DrawTypeFlags::kPerEdgeAAQuad},
+      {"non_aa_fill_rect", DrawTypeFlags::kNonAAFillRect},
+      {"non_simple_shape", DrawTypeFlags::kNonSimpleShape},
+      {"drop_shadows", DrawTypeFlags::kDropShadows},
+  };
+  for (const auto& type : kDrawTypes) {
+    if (type.name == name) {
+      return type.flags;
+    }
+  }
+  return std::nullopt;
+}
+
+// "<color>_<depth>[_msaa]": color bgra, rgba or a8; depth d (depth) or ds
+// (depth and stencil). Example: "bgra_ds_msaa".
+std::optional<RenderPassProperties> RenderPassNamed(std::string_view name) {
+  static constexpr struct {
+    std::string_view name;
+    SkColorType color;
+  } kColors[] = {{"bgra", kBGRA_8888_SkColorType},
+                 {"rgba", kRGBA_8888_SkColorType},
+                 {"a8", kAlpha_8_SkColorType}};
+  static constexpr struct {
+    std::string_view name;
+    skgpu::graphite::DepthStencilFlags flags;
+  } kDepths[] = {{"d", skgpu::graphite::DepthStencilFlags::kDepth},
+                 {"ds", skgpu::graphite::DepthStencilFlags::kDepthStencil}};
+  for (const auto& color : kColors) {
+    for (const auto& depth : kDepths) {
+      for (const bool msaa : {false, true}) {
+        std::string candidate = std::string(color.name) + "_" +
+                                std::string(depth.name) +
+                                (msaa ? "_msaa" : "");
+        if (candidate == name) {
+          return RenderPassProperties{depth.flags, color.color,
+                                      /*fDstCS=*/nullptr, msaa};
+        }
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+// The paint of a case: "solid" (the paint color), "image", "linear_gradient"
+// or "radial_gradient", optionally with "color_filter" ("blend" or "matrix"),
+// "image_filter" ("blur") and "mask_filter" ("blur").
+std::optional<PaintOptions> PaintNamed(const base::DictValue& entry) {
+  PaintOptions paint;
+  const std::string* shader = entry.FindString("paint");
+  if (!shader) {
+    return std::nullopt;
+  }
+  if (*shader == "image") {
+    paint.setShaders({skgpu::graphite::PrecompileShaders::Image(
+        skgpu::graphite::PrecompileShaders::ImageShaderFlags::kExcludeCubic)});
+  } else if (*shader == "linear_gradient") {
+    paint.setShaders({skgpu::graphite::PrecompileShaders::LinearGradient()});
+  } else if (*shader == "radial_gradient") {
+    paint.setShaders({skgpu::graphite::PrecompileShaders::RadialGradient()});
+  } else if (*shader != "solid") {
+    return std::nullopt;
+  }
+  if (const std::string* filter = entry.FindString("color_filter")) {
+    if (*filter == "blend") {
+      paint.setColorFilters({skgpu::graphite::PrecompileColorFilters::Blend(
+          {SkBlendMode::kSrcOver})});
+    } else if (*filter == "matrix") {
+      paint.setColorFilters(
+          {skgpu::graphite::PrecompileColorFilters::Matrix()});
+    } else {
+      return std::nullopt;
+    }
+  }
+  if (const std::string* filter = entry.FindString("image_filter")) {
+    if (*filter != "blur") {
+      return std::nullopt;
+    }
+    paint.setImageFilters(
+        {skgpu::graphite::PrecompileImageFilters::Blur(nullptr)});
+  }
+  if (const std::string* filter = entry.FindString("mask_filter")) {
+    if (*filter != "blur") {
+      return std::nullopt;
+    }
+    paint.setMaskFilters({skgpu::graphite::PrecompileMaskFilters::Blur()});
+  }
+  return paint;
+}
+
+// A paints file: {"format": 1, "cases": [{"paint": "solid", "blend":
+// ["SrcOver"], "draw": ["analytic_rrect"], "clip": true, "pass":
+// ["bgra_ds_msaa"]}, ...]}. A case with an unknown name is skipped and logged;
+// the others still run.
+std::optional<PaintCases> ReadPaints(const base::FilePath& path) {
+  std::string text;
+  if (!base::ReadFileToStringWithMaxSize(path, &text, kMaxPaintsFileSize)) {
+    return std::nullopt;
+  }
+  std::optional<base::DictValue> root =
+      base::JSONReader::ReadDict(text, base::JSON_PARSE_RFC);
+  if (!root || root->FindInt("format") != kPaintsFormatVersion) {
+    return std::nullopt;
+  }
+  const base::ListValue* cases = root->FindList("cases");
+  if (!cases) {
+    return std::nullopt;
+  }
+  PaintCases result;
+  size_t skipped = 0;
+  for (const base::Value& value : *cases) {
+    const base::DictValue* entry = value.GetIfDict();
+    std::optional<PaintOptions> paint =
+        entry ? PaintNamed(*entry) : std::nullopt;
+    if (!paint) {
+      ++skipped;
+      continue;
+    }
+    PaintCase paint_case{.paint = std::move(*paint)};
+    bool valid = true;
+    if (const base::ListValue* blends = entry->FindList("blend")) {
+      std::vector<SkBlendMode> modes;
+      for (const base::Value& blend : *blends) {
+        std::optional<SkBlendMode> mode =
+            blend.is_string() ? BlendModeNamed(blend.GetString())
+                              : std::nullopt;
+        valid = valid && mode.has_value();
+        if (mode) {
+          modes.push_back(*mode);
+        }
+      }
+      paint_case.paint.setBlendModes(modes);
+    }
+    if (const base::ListValue* draws = entry->FindList("draw")) {
+      for (const base::Value& draw : *draws) {
+        std::optional<uint16_t> flags =
+            draw.is_string() ? DrawTypeNamed(draw.GetString()) : std::nullopt;
+        valid = valid && flags.has_value();
+        paint_case.draw_types |= flags.value_or(0);
+      }
+    }
+    paint_case.clip = entry->FindBool("clip").value_or(false);
+    if (const base::ListValue* passes = entry->FindList("pass")) {
+      for (const base::Value& pass : *passes) {
+        std::optional<RenderPassProperties> properties =
+            pass.is_string() ? RenderPassNamed(pass.GetString())
+                             : std::nullopt;
+        valid = valid && properties.has_value();
+        if (properties) {
+          paint_case.passes.push_back(*properties);
+        }
+      }
+    }
+    if (!valid || paint_case.draw_types == DrawTypeFlags::kNone ||
+        paint_case.passes.empty()) {
+      ++skipped;
+      continue;
+    }
+    result.push_back(std::move(paint_case));
+  }
+  if (skipped) {
+    LOG(WARNING) << "Roves: skipped " << skipped
+                 << " unknown paint cases in " << path.value();
+  }
+  return result;
+}
 
 std::vector<uint8_t> Header() {
   std::vector<uint8_t> header(std::begin(kMagic), std::end(kMagic));
@@ -100,6 +316,7 @@ std::optional<Keys> ReadKeys(const base::FilePath& path) {
 struct State {
   // Written before the sandbox starts, moved out by the first precompilation.
   Keys to_precompile;
+  PaintCases paints_to_precompile;
   bool precompile_started = false;
 
   // Taken by the drawing threads: never held during file I/O.
@@ -170,14 +387,17 @@ void OnPipelineCacheOp(
 
 class Progress : public base::RefCountedThreadSafe<Progress> {
  public:
-  Progress(size_t tasks, size_t total)
-      : tasks_left_(tasks), total_(total), start_(base::TimeTicks::Now()) {}
+  Progress(size_t tasks, size_t total, const char* what)
+      : tasks_left_(tasks),
+        total_(total),
+        what_(what),
+        start_(base::TimeTicks::Now()) {}
 
   void TaskDone(size_t compiled) {
     compiled_ += compiled;
     if (tasks_left_.fetch_sub(1) == 1) {
       LOG(INFO) << "Roves: precompiled " << compiled_.load() << " of "
-                << total_ << " Graphite pipelines in "
+                << total_ << " " << what_ << " in "
                 << (base::TimeTicks::Now() - start_).InMilliseconds() << " ms";
     }
   }
@@ -189,8 +409,37 @@ class Progress : public base::RefCountedThreadSafe<Progress> {
   std::atomic<size_t> tasks_left_;
   std::atomic<size_t> compiled_{0};
   const size_t total_;
+  const char* const what_;
   const base::TimeTicks start_;
 };
+
+// Task `index` of `tasks` precompiles every `tasks`-th paint case from
+// `index`, with and (when the case asks for it) inside an analytic clip.
+void PrecompilePaintShare(
+    std::unique_ptr<skgpu::graphite::PrecompileContext> precompile_context,
+    scoped_refptr<base::RefCountedData<PaintCases>> cases,
+    size_t index,
+    size_t tasks,
+    scoped_refptr<Progress> progress) {
+  TRACE_EVENT("gpu", "roves::PrecompilePaints");
+  size_t compiled = 0;
+  for (size_t i = index; i < cases->data.size(); i += tasks) {
+    const PaintCase& paint_case = cases->data[i];
+    skgpu::graphite::Precompile(
+        precompile_context.get(), paint_case.paint,
+        static_cast<DrawTypeFlags>(paint_case.draw_types),
+        paint_case.passes);
+    if (paint_case.clip) {
+      skgpu::graphite::Precompile(
+          precompile_context.get(), paint_case.paint,
+          static_cast<DrawTypeFlags>(paint_case.draw_types |
+                                     DrawTypeFlags::kAnalyticClip),
+          paint_case.passes);
+    }
+    ++compiled;
+  }
+  progress->TaskDone(compiled);
+}
 
 // Task `index` of `tasks` precompiles every `tasks`-th key from `index`.
 void PrecompileShare(
@@ -226,6 +475,17 @@ void PipelineKeysPreSandboxStartup(const base::CommandLine& command_line) {
     } else {
       LOG(ERROR) << "Roves: no Graphite pipeline keys in "
                  << precompile_path.value();
+    }
+  }
+
+  const base::FilePath paints_path =
+      command_line.GetSwitchValuePath(switches::kRovesPrecompilePaints);
+  if (!paints_path.empty()) {
+    std::optional<PaintCases> cases = ReadPaints(paints_path);
+    if (cases) {
+      state.paints_to_precompile = std::move(*cases);
+    } else {
+      LOG(ERROR) << "Roves: no paint cases in " << paints_path.value();
     }
   }
 
@@ -283,26 +543,45 @@ void ConfigurePipelineKeyRecording(skgpu::graphite::ContextOptions& options) {
 
 void StartPipelineKeyPrecompilation(GraphiteSharedContext* context) {
   State& state = GetState();
-  if (state.precompile_started || state.to_precompile.empty()) {
+  if (state.precompile_started ||
+      (state.to_precompile.empty() && state.paints_to_precompile.empty())) {
     return;
   }
   state.precompile_started = true;
-  auto keys = base::MakeRefCounted<base::RefCountedData<Keys>>(
-      std::move(state.to_precompile));
   const size_t processors =
       static_cast<size_t>(std::max(base::SysInfo::NumberOfProcessors(), 2));
-  const size_t tasks = std::min(
-      {std::max<size_t>(processors / 2, 1), kMaxPrecompileTasks,
-       keys->data.size()});
-  auto progress = base::MakeRefCounted<Progress>(tasks, keys->data.size());
-  for (size_t index = 0; index < tasks; ++index) {
-    // The game is about to draw: precompile now, not when idle.
-    base::ThreadPool::PostTask(
-        FROM_HERE,
-        {base::TaskPriority::USER_VISIBLE, base::MayBlock(),
-         base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
-        base::BindOnce(&PrecompileShare, context->makePrecompileContext(),
-                       keys, index, tasks, progress));
+  const size_t max_tasks =
+      std::min(std::max<size_t>(processors / 2, 1), kMaxPrecompileTasks);
+  // The game is about to draw: precompile now, not when idle.
+  const base::TaskTraits traits = {base::TaskPriority::USER_VISIBLE,
+                                   base::MayBlock(),
+                                   base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN};
+  if (!state.to_precompile.empty()) {
+    auto keys = base::MakeRefCounted<base::RefCountedData<Keys>>(
+        std::move(state.to_precompile));
+    const size_t tasks = std::min(max_tasks, keys->data.size());
+    auto progress = base::MakeRefCounted<Progress>(
+        tasks, keys->data.size(), "Graphite pipelines");
+    for (size_t index = 0; index < tasks; ++index) {
+      base::ThreadPool::PostTask(
+          FROM_HERE, traits,
+          base::BindOnce(&PrecompileShare, context->makePrecompileContext(),
+                         keys, index, tasks, progress));
+    }
+  }
+  if (!state.paints_to_precompile.empty()) {
+    auto cases = base::MakeRefCounted<base::RefCountedData<PaintCases>>(
+        std::move(state.paints_to_precompile));
+    const size_t tasks = std::min(max_tasks, cases->data.size());
+    auto progress = base::MakeRefCounted<Progress>(
+        tasks, cases->data.size(), "paint cases");
+    for (size_t index = 0; index < tasks; ++index) {
+      base::ThreadPool::PostTask(
+          FROM_HERE, traits,
+          base::BindOnce(&PrecompilePaintShare,
+                         context->makePrecompileContext(), cases, index, tasks,
+                         progress));
+    }
   }
 }
 

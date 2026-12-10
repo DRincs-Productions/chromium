@@ -41,6 +41,7 @@ GPU_COMMAND_BUFFER_SERVICE_EXPORT extern const char kDisableVulkanSurface[];
 GPU_COMMAND_BUFFER_SERVICE_EXPORT extern const char
     kRovesPrecompilePipelineKeys[];
 GPU_COMMAND_BUFFER_SERVICE_EXPORT extern const char kRovesRecordPipelineKeys[];
+GPU_COMMAND_BUFFER_SERVICE_EXPORT extern const char kRovesPrecompilePaints[];
 
 }  // namespace switches
 

@@ -77,4 +77,9 @@ const char kRovesPrecompilePipelineKeys[] = "roves-precompile-pipeline-keys";
 // process creates. On Windows it also needs --disable-gpu-sandbox.
 const char kRovesRecordPipelineKeys[] = "roves-record-pipeline-keys";
 
+// Roves: JSON file describing paints (shaders, blend modes, draw types, render
+// passes) whose Graphite pipelines are precompiled when the GPU process starts
+// (see gpu/command_buffer/service/roves_pipeline_keys.h).
+const char kRovesPrecompilePaints[] = "roves-precompile-paints";
+
 }  // namespace switches

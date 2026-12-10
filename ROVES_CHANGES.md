@@ -800,6 +800,34 @@ in `CommandBuffer::addRenderPass` for pipelines compiled on first use, so 4-6 fr
 during the animation with one gap of 43-76 ms; with the pipeline keys recorded on this flow
 precompiled (33 of 35, change 6 switches), 6-7 frames and a largest gap of 22-30 ms.
 
+## 16. Precompile paint descriptions (2026-12-10)
+
+Goal: compile, at GPU process start, the Graphite pipelines a game will need on its first
+screens without a recording made on the same machine (change 6 needs one). Labels of the
+36 pipelines recorded on the first open of the visual-novel-template settings dialog
+(`--vmodule=roves_pipeline_keys=1`, change 15 flow): almost all are generic UI primitives
+(`SolidColor`, `HardwareImage`, alpha-only images, `BitmapTextRenderStep[Mask]`,
+`AnalyticRRectRenderStep`, `TessellateStrokes`/`TessellateWedges`, `CoverBounds`, with and
+without `AnalyticClip`) in four render pass kinds (`BGRA8+D16 x1`, `RGBA8+D16 x1`,
+`BGRA8+D24_S8 x4->1`, the same with MSAA load); two are the backdrop blur (`$1DBlur16`).
+Chromium's own list (`graphite_precompile.cc`, `kSkiaGraphitePrecompilation`) was tuned for
+other devices and did not help here (change 6).
+
+Change (`gpu/command_buffer/service/roves_pipeline_keys.{h,cc}`, `gpu_switches`,
+`content/browser/gpu/gpu_process_host.cc` copies the switch): `--roves-precompile-paints=<file>`
+reads a JSON file before the sandbox starts, `{"format": 1, "cases": [...]}`, each case a
+paint (`solid`, `image`, `linear_gradient`, `radial_gradient`, optional `color_filter`
+`blend`/`matrix`, `image_filter` `blur`, `mask_filter` `blur`), Skia blend mode names, draw
+types (`bitmap_text_mask`, `analytic_rrect`, `per_edge_aa_quad`, `non_aa_fill_rect`,
+`non_simple_shape`, `drop_shadows`, ...), `clip` (also the `kAnalyticClip` variants) and render
+passes (`bgra_d`, `bgra_ds_msaa`, `rgba_d`, ...). Each case goes to
+`skgpu::graphite::Precompile` on background tasks, as the keys of change 6, and the log gets
+`Roves: precompiled <n> of <total> paint cases in <ms> ms`. Unknown names skip the case.
+Skia public API only; Skia unchanged. The descriptions are data: the player builds them
+from a base set and the game's CSS effects (`roves-effects.json`), and they can be tuned
+without rebuilding CEF. To measure: pipelines still created on demand during the first open
+(recording with `--vmodule`) and the frames of the opening animation.
+
 ## Next candidates (not done yet)
 
 - GN args (in the CEF repository, `tools/gn_args.py`): printing/print preview,
