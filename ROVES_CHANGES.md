@@ -793,7 +793,8 @@ other operation keeps `FilterOperation::MovesPixels()`. `MovesPixels()` itself i
 `AnimationCompositorAnimationsTest.CanStartElementOnCompositorEffectFilterWithZeroBlur`
 (`blur(0px)` → `none` and `drop-shadow(0px 0px 0px black)` → `none` composite; `blur(0px)` →
 `blur(2px)` still fails with `kFilterRelatedPropertyMayMovePixels`). No web API changes; to be
-proposed upstream.
+proposed upstream. Verified in `roves-package-chrome-windows-30` (roves.16): the original
+keyframes animate on the compositor at the first open, 7-8 frames in 100 ms (see change 16).
 
 Remaining after this change (same trace, composited animation): the GPU process waits 25-45 ms
 in `CommandBuffer::addRenderPass` for pipelines compiled on first use, so 4-6 frames are drawn
@@ -825,8 +826,24 @@ passes (`bgra_d`, `bgra_ds_msaa`, `rgba_d`, ...). Each case goes to
 `Roves: precompiled <n> of <total> paint cases in <ms> ms`. Unknown names skip the case.
 Skia public API only; Skia unchanged. The descriptions are data: the player builds them
 from a base set and the game's CSS effects (`roves-effects.json`), and they can be tuned
-without rebuilding CEF. To measure: pipelines still created on demand during the first open
-(recording with `--vmodule`) and the frames of the opening animation.
+without rebuilding CEF.
+
+Result (2026-12-10, `roves-package-chrome-windows-30` = roves.16, Roves player at
+`ace51f3b4f1`, visual-novel-template without `roves-effects.json`, so only the player's base
+set of 4 cases; same Windows PC, fresh Roves cache per run; trace of the first settings open
+with the original keyframes):
+
+- Change 15 confirmed: the `enter` animation with `blur(0)` now starts on the compositor
+  (`WAITING_FOR_TARGET_AVAILABILITY` → `RUNNING`, no `compositeFailed`), 7-8 frames drawn during
+  its 100 ms (0 before), frame gaps about 16 ms with one first gap of 24-33 ms.
+- Paint cases on: `precompiled 4 of 4 paint cases in 2421 ms` (cold), 588 ms with the Skia
+  cache warm; 7-8 frames, largest gap 24-32 ms. Paint cases off (switch pointing at an empty
+  file): 7-8 frames, largest gap 25-33 ms. No measurable difference on this screen.
+- Cost of the base set: about 5 s more CPU time in the GPU process on a cold start (10.0/9.4 s
+  against 5.7/4.2 s at 9 s after launch), GPU process private memory +2 to +11 MB.
+- Caveat: the GPU driver's own shader cache (outside the Roves cache) was warm after the
+  earlier runs, which shortens on-demand compiles; the change 15 trace with injected keyframes
+  (43-76 ms gaps) was taken earlier in the day.
 
 ## Next candidates (not done yet)
 
