@@ -553,8 +553,14 @@ content in a hidden page did not reproduce it (Roves player README).
   frame of the first open, 3 cold launches: 83, 83, 100 ms without keys;
   67, 117, 83 ms with precompile. Long animation frames stay at 80-140 ms in
   both cases, so the stall is mainly the page's own main-thread work, not
-  pipeline compilation. No product use for now; to measure again on a build
-  without the BackupRefPtr instance tracer (change 14), which inflated CPU.
+  pipeline compilation.
+- **Measured again without the instance tracer (package
+  `roves-package-chrome-windows-24`, change 14, 2026-12-10):** 25 of 27
+  pipelines in 250-349 ms. Longest frame of the first open, 3 cold launches:
+  217, 117, 133 ms without keys; 100, 83, 117 ms with precompile, but with
+  precompile two frames of 83-117 ms instead of one, and long animation frames
+  of 107-231 ms in both cases. The total stall does not shrink. Decision: no
+  product use; the switches stay in the fork for later tests.
 
 ## Candidates still under review
 
@@ -751,7 +757,16 @@ the debugging configuration.
 
 Fix (CEF fork, `tools/gn_args.py`): Release builds that are not ASan take
 the allocator settings of an official build; Debug and ASan keep CEF's
-behavior. To be measured again on the next Windows package.
+behavior.
+
+Measured again on 2026-12-10 with `roves-package-chrome-windows-24` (same PC,
+same player, three alternated runs against the official CEF): CPU time over
+60 s 41.1, 42.0 and 23.7 s for the Roves CEF (the last run started late)
+against 37.8, 37.5 and 46.7 s for the official CEF, per-process split alike;
+private memory 938-956 MB against 923-930 MB. Frame intervals: P95 18-21 ms
+and P99 28-41 ms for the Roves CEF, P95 34-40 ms and P99 53-84 ms for the
+official one, with more frames delivered (3591-3728 against 2744-3131). The
+CPU regression is gone.
 
 ## Next candidates (not done yet)
 
