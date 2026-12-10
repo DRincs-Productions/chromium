@@ -768,6 +768,38 @@ and P99 28-41 ms for the Roves CEF, P95 34-40 ms and P99 53-84 ms for the
 official one, with more frames delivered (3591-3728 against 2744-3131). The
 CPU regression is gone.
 
+## 15. Zero blur and zero drop shadow animate on the compositor (2026-12-10)
+
+Problem: in visual-novel-template the settings dialog's opening animation (100 ms,
+tw-animate-css `enter` keyframes as used by shadcn/ui) is not seen at its first opening.
+Chromium trace of that opening (Roves CEF `roves-package-chrome-windows-24`, cold cache):
+
+- The keyframes contain `filter: blur(var(--tw-enter-blur,0))`. Blink keeps the animation on
+  the main thread (`compositeFailed` 4096, `kFilterRelatedPropertyMayMovePixels`), because
+  `BlurFilterOperation::MovesPixels()` is true for any blur, even `blur(0)`.
+- A main-thread animation becomes ready with the timeline time of the frame after the click
+  (`PendingAnimations::Update` → `NotifyReady(timeline CurrentTime)`), while the first open
+  keeps the main thread busy for 200-300 ms (about 145 ms of script and 134 ms of forced style
+  and layout). The animation has ended before the first frame with the dialog.
+- With the same keyframes without `filter` (injected stylesheet, no build change), the
+  animation ran on the compositor (cc starts it when its layer activates) for its full
+  100 ms, while the main thread was still busy.
+
+Change (`third_party/blink/renderer/core/animation/compositor_animations.cc`): the filter
+check uses `FilterOperationsMovePixels`, which treats a blur whose standard deviation is zero
+on both axes and a drop shadow with zero offset, blur and spread as not moving pixels; every
+other operation keeps `FilterOperation::MovesPixels()`. `MovesPixels()` itself is unchanged
+(layout and paint keep using it). Test:
+`AnimationCompositorAnimationsTest.CanStartElementOnCompositorEffectFilterWithZeroBlur`
+(`blur(0px)` → `none` and `drop-shadow(0px 0px 0px black)` → `none` composite; `blur(0px)` →
+`blur(2px)` still fails with `kFilterRelatedPropertyMayMovePixels`). No web API changes; to be
+proposed upstream.
+
+Remaining after this change (same trace, composited animation): the GPU process waits 25-45 ms
+in `CommandBuffer::addRenderPass` for pipelines compiled on first use, so 4-6 frames are drawn
+during the animation with one gap of 43-76 ms; with the pipeline keys recorded on this flow
+precompiled (33 of 35, change 6 switches), 6-7 frames and a largest gap of 22-30 ms.
+
 ## Next candidates (not done yet)
 
 - GN args (in the CEF repository, `tools/gn_args.py`): printing/print preview,

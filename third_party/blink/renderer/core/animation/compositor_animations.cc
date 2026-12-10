@@ -207,6 +207,31 @@ bool CompositedAnimationRequiresProperties(const PropertyHandle& property,
   }
 }
 
+// A blur or drop shadow whose values are all zero draws nothing outside the
+// element, so it does not move pixels and does not change the layer bounds.
+// FilterOperation::MovesPixels() answers for the operation type only, which
+// kept animations such as `from { filter: blur(0) }` (used by common CSS
+// animation libraries to make a blur optional) on the main thread.
+bool FilterMovesPixels(const FilterOperation& operation) {
+  if (const auto* blur = DynamicTo<BlurFilterOperation>(operation)) {
+    const LengthPoint& deviation = blur->StdDeviationXY();
+    return !deviation.X().IsZero() || !deviation.Y().IsZero();
+  }
+  if (const auto* drop_shadow =
+          DynamicTo<DropShadowFilterOperation>(operation)) {
+    const ShadowData& shadow = drop_shadow->Shadow();
+    return !shadow.Offset().IsZero() || !shadow.BlurValueXY().IsZero() ||
+           shadow.Spread() != 0;
+  }
+  return operation.MovesPixels();
+}
+
+bool FilterOperationsMovePixels(const FilterOperations& operations) {
+  return std::ranges::any_of(
+      operations.Operations(),
+      [](const auto& operation) { return FilterMovesPixels(*operation); });
+}
+
 bool IsPartOfSVGResource(const LayoutObject& layout_object) {
   const LayoutObject* current = &layout_object;
   while (current) {
@@ -396,10 +421,10 @@ CompositorAnimations::CheckCanStartEffectOnCompositor(
           break;
         case CSSPropertyID::kFilter:
           if (keyframe->GetCompositorKeyframeValue() &&
-              To<CompositorKeyframeFilterOperations>(
-                  keyframe->GetCompositorKeyframeValue())
-                  ->Operations()
-                  .HasFilterThatMovesPixels()) {
+              FilterOperationsMovePixels(
+                  To<CompositorKeyframeFilterOperations>(
+                      keyframe->GetCompositorKeyframeValue())
+                      ->Operations())) {
             state.disposition |= kFilterRelatedPropertyMayMovePixels;
           }
           break;
