@@ -796,6 +796,26 @@ other operation keeps `FilterOperation::MovesPixels()`. `MovesPixels()` itself i
 proposed upstream. Verified in `roves-package-chrome-windows-30` (roves.16): the original
 keyframes animate on the compositor at the first open, 7-8 frames in 100 ms (see change 16).
 
+Upstream (checked 2026-12-11): Chromium `main` still has the same check
+(`FilterOperations::HasFilterThatMovesPixels()` in `compositor_animations.cc`, and
+`BlurFilterOperation`/`DropShadowFilterOperation::MovesPixels()` return `true` unconditionally
+in `core/style/filter_operation.h`); no existing crbug found. Chromium takes changes as Gerrit
+CLs (chromium-review.googlesource.com, Google account and CLA of the submitter), not GitHub
+pull requests. Draft:
+
+- Issue (issues.chromium.org, component Blink>Animation): "CSS filter animations from
+  `blur(0)` or a zero `drop-shadow()` are never composited". Steps: a 100 ms `@keyframes` from
+  `opacity:0; transform:scale(.95); filter:blur(0)` (the tw-animate-css `enter` keyframes used
+  by shadcn/ui dialogs) on an element inserted by a click that keeps the main thread busy for
+  200 ms; expected: the animation runs on the compositor like the same keyframes without
+  `filter`; actual: `compositeFailed` 4096 (`kFilterRelatedPropertyMayMovePixels`) and the
+  animation has ended before the first frame that shows the element.
+- CL title: "[animations] Composite filter animations whose blur and drop-shadow are zero".
+  Body: zero-radius blur and drop shadows with zero offset, blur and spread do not move pixels,
+  so they need not block compositing; `MovesPixels()` is left unchanged for layout and paint.
+  Test: `AnimationCompositorAnimationsTest.CanStartElementOnCompositorEffectFilterWithZeroBlur`.
+  A WPT is not needed (no web-exposed change beyond timing).
+
 Remaining after this change (same trace, composited animation): the GPU process waits 25-45 ms
 in `CommandBuffer::addRenderPass` for pipelines compiled on first use, so 4-6 frames are drawn
 during the animation with one gap of 43-76 ms; with the pipeline keys recorded on this flow
