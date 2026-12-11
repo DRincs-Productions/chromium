@@ -799,7 +799,7 @@ keyframes animate on the compositor at the first open, 7-8 frames in 100 ms (see
 Upstream (checked 2026-12-11): Chromium `main` still has the same check
 (`FilterOperations::HasFilterThatMovesPixels()` in `compositor_animations.cc`, and
 `BlurFilterOperation`/`DropShadowFilterOperation::MovesPixels()` return `true` unconditionally
-in `core/style/filter_operation.h`); no existing crbug found. Chromium takes changes as Gerrit
+in `core/style/filter_operation.h`); issue https://issues.chromium.org/issues/595842466 (2026-12-11). Chromium takes changes as Gerrit
 CLs (chromium-review.googlesource.com, Google account and CLA of the submitter), not GitHub
 pull requests. Draft:
 
