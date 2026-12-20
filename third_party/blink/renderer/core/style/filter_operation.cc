@@ -33,6 +33,7 @@
 #include "third_party/blink/renderer/platform/graphics/filters/fe_gaussian_blur.h"
 #include "third_party/blink/renderer/platform/graphics/filters/filter.h"
 #include "third_party/blink/renderer/platform/graphics/filters/filter_effect.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -73,6 +74,14 @@ bool ReferenceFilterOperation::IsEqualAssumingSameType(
   const auto& other = To<ReferenceFilterOperation>(o);
   return url_ == other.url_ && resource_ == other.resource_ &&
          filter_.Get() == other.filter_.Get();
+}
+
+bool BlurFilterOperation::MovesPixels() const {
+  // A zero blur leaves every pixel where it is.
+  if (RuntimeEnabledFeatures::ZeroBlurFilterDoesNotMovePixelsEnabled()) {
+    return !std_deviation_.X().IsZero() || !std_deviation_.Y().IsZero();
+  }
+  return true;
 }
 
 gfx::RectF BlurFilterOperation::MapRect(const gfx::RectF& rect) const {

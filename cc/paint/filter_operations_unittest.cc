@@ -924,12 +924,29 @@ TEST(FilterOperationsTest, BlendNonMatchingSequences) {
   to.Append(FilterOperation::CreateSaturateFilter(4.f));
   to.Append(FilterOperation::CreateHueRotateFilter(0.5f));
 
+  // Non-matching lists interpolate discretely, flipping at 50%.
   FilterOperations blended = to.Blend(from, -0.75);
+  EXPECT_EQ(from, blended);
+  blended = to.Blend(from, 0.25);
+  EXPECT_EQ(from, blended);
+  blended = to.Blend(from, 0.5);
   EXPECT_EQ(to, blended);
   blended = to.Blend(from, 0.75);
   EXPECT_EQ(to, blended);
   blended = to.Blend(from, 1.5);
   EXPECT_EQ(to, blended);
+}
+
+TEST(FilterOperationsTest, HasFilterThatMovesPixelsZeroBlur) {
+  FilterOperations filters;
+  filters.Append(FilterOperation::CreateBlurFilter(0.f));
+  EXPECT_FALSE(filters.HasFilterThatMovesPixels());
+
+  filters.Append(FilterOperation::CreateOpacityFilter(0.5f));
+  EXPECT_FALSE(filters.HasFilterThatMovesPixels());
+
+  filters.Append(FilterOperation::CreateBlurFilter(2.f));
+  EXPECT_TRUE(filters.HasFilterThatMovesPixels());
 }
 
 // Tests blending non-empty sequences of different sizes.

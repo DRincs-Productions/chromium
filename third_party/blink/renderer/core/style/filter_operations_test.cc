@@ -46,6 +46,17 @@ TEST(FilterOperationsTest, mapRectBlur) {
             gfx::ToEnclosingRect(ops.MapRect(gfx::RectF(0, 0, 10, 10))));
 }
 
+TEST(FilterOperationsTest, ZeroBlurDoesNotMovePixels) {
+  FilterOperations ops;
+  ops.Operations().push_back(
+      MakeGarbageCollected<BlurFilterOperation>(Length::Fixed(0.0)));
+  EXPECT_FALSE(ops.HasFilterThatMovesPixels());
+
+  ops.Operations().push_back(
+      MakeGarbageCollected<BlurFilterOperation>(Length::Fixed(2.0)));
+  EXPECT_TRUE(ops.HasFilterThatMovesPixels());
+}
+
 TEST(FilterOperationsTest, mapRectDropShadow) {
   FilterOperations ops;
   ops.Operations().push_back(MakeGarbageCollected<DropShadowFilterOperation>(

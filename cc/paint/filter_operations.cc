@@ -92,6 +92,11 @@ bool FilterOperations::HasFilterThatMovesPixels() const {
     const FilterOperation& op = operations_[i];
     switch (op.type()) {
       case FilterOperation::BLUR:
+        // A zero blur leaves every pixel where it is.
+        if (op.amount() != 0) {
+          return true;
+        }
+        break;
       case FilterOperation::DROP_SHADOW:
       case FilterOperation::ZOOM:
       case FilterOperation::OFFSET:
@@ -178,9 +183,12 @@ FilterOperations FilterOperations::Blend(const FilterOperations& from,
     shorter_size = from.size();
   }
 
+  // Lists whose functions do not match interpolate discretely.
+  // https://drafts.fxtf.org/filter-effects/#interpolation-of-filters
   for (size_t i = 0; i < shorter_size; i++) {
-    if (from.at(i).type() != at(i).type())
-      return *this;
+    if (from.at(i).type() != at(i).type()) {
+      return progress < 0.5 ? from : *this;
+    }
   }
 
   FilterOperations blended_filters;

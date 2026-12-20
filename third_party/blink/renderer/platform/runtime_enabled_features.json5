@@ -7424,5 +7424,12 @@
       // crbug.com/435623334.
       name: "XSLTSpecialTrial",
     },
+    {
+      // Kill switch for treating a zero blur() filter as not moving pixels,
+      // which lets filter animations from or to blur(0) run on the
+      // compositor. crbug.com/595842466.
+      name: "ZeroBlurFilterDoesNotMovePixels",
+      status: "stable",
+    },
   ],
 }

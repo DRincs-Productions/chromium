@@ -270,6 +270,24 @@ class AnimationCompositorAnimationsTest : public PaintTestConfigurations,
         effect_model, paint_artifact_compositor, 1.0);
   }
 
+  // Runs a CSS animation named `anim`, defined by `keyframes`, on a target
+  // whose base style is `target_style`, and returns its failure reasons.
+  CompositorAnimations::FailureReasons CheckFilterAnimation(
+      const String& keyframes,
+      const String& target_style) {
+    SetBodyInnerHTML("<style>@keyframes anim { " + keyframes +
+                     " } #target { width: 100px; height: 100px; " +
+                     target_style +
+                     " animation: anim 1s linear; }</style>"
+                     "<div id='target'></div>");
+    Element* target = GetElementById("target");
+    Animation* animation =
+        target->GetElementAnimations()->Animations().begin()->key;
+    return animation->CheckCanStartAnimationOnCompositor(
+        GetDocument().View()->GetPaintArtifactCompositor(),
+        StartOnCompositorReason::kGeneric);
+  }
+
   CompositorAnimations::FailureReasons CheckCanStartElementOnCompositor(
       const Element& element,
       const EffectModel& model) {
@@ -1461,44 +1479,67 @@ TEST_P(AnimationCompositorAnimationsTest,
                CompositorAnimations::kTargetHasInvalidCompositingState));
 }
 
+// A zero blur does not move pixels, so filter animations from or to it can
+// run on the compositor.
+TEST_P(AnimationCompositorAnimationsTest, FilterAnimationFromZeroBlur) {
+  EXPECT_EQ(CheckFilterAnimation("from { filter: blur(0px) } "
+                                 "to { filter: none }",
+                                 ""),
+            CompositorAnimations::kNoFailure);
+}
+
 TEST_P(AnimationCompositorAnimationsTest,
-       CanStartElementOnCompositorEffectFilterWithZeroBlur) {
-  // A blur or drop shadow with zero values does not move pixels, so an
-  // animation from it can run on the compositor.
-  StringKeyframeEffectModel* effect1 = CreateKeyframeEffectModel(
-      CreateReplaceOpKeyframe(CSSPropertyID::kFilter, "blur(0px)", 0),
-      CreateReplaceOpKeyframe(CSSPropertyID::kFilter, "none", 1.0));
-  auto* keyframe_effect1 =
-      MakeGarbageCollected<KeyframeEffect>(element_.Get(), effect1, timing_);
-  Animation* animation1 = timeline_->Play(keyframe_effect1);
-  UpdateAllLifecyclePhasesForTest();
-  EXPECT_EQ(CheckCanStartEffectOnCompositor(timing_, *element_.Get(),
-                                            animation1, *effect1),
+       FilterAnimationFromZeroBlurToImplicitNone) {
+  EXPECT_EQ(CheckFilterAnimation("from { filter: blur(0px) }",
+                                 "filter: none;"),
             CompositorAnimations::kNoFailure);
+}
 
-  StringKeyframeEffectModel* effect2 = CreateKeyframeEffectModel(
-      CreateReplaceOpKeyframe(CSSPropertyID::kFilter,
-                              "drop-shadow(0px 0px 0px black)", 0),
-      CreateReplaceOpKeyframe(CSSPropertyID::kFilter, "none", 1.0));
-  auto* keyframe_effect2 =
-      MakeGarbageCollected<KeyframeEffect>(element_.Get(), effect2, timing_);
-  Animation* animation2 = timeline_->Play(keyframe_effect2);
-  UpdateAllLifecyclePhasesForTest();
-  EXPECT_EQ(CheckCanStartEffectOnCompositor(timing_, *element_.Get(),
-                                            animation2, *effect2),
+TEST_P(AnimationCompositorAnimationsTest,
+       FilterAnimationFromZeroBlurToImplicitBlur) {
+  EXPECT_EQ(CheckFilterAnimation("from { filter: blur(0px) }",
+                                 "filter: blur(5px);"),
+            CompositorAnimations::kFilterRelatedPropertyMayMovePixels);
+}
+
+TEST_P(AnimationCompositorAnimationsTest,
+       FilterAnimationFromBlurWithoutArguments) {
+  EXPECT_EQ(CheckFilterAnimation("from { filter: blur() } "
+                                 "to { filter: none }",
+                                 ""),
             CompositorAnimations::kNoFailure);
+}
 
-  // A non-zero blur still moves pixels.
-  StringKeyframeEffectModel* effect3 = CreateKeyframeEffectModel(
-      CreateReplaceOpKeyframe(CSSPropertyID::kFilter, "blur(0px)", 0),
-      CreateReplaceOpKeyframe(CSSPropertyID::kFilter, "blur(2px)", 1.0));
-  auto* keyframe_effect3 =
-      MakeGarbageCollected<KeyframeEffect>(element_.Get(), effect3, timing_);
-  Animation* animation3 = timeline_->Play(keyframe_effect3);
-  UpdateAllLifecyclePhasesForTest();
-  EXPECT_TRUE(CheckCanStartEffectOnCompositor(timing_, *element_.Get(),
-                                              animation3, *effect3) &
-              CompositorAnimations::kFilterRelatedPropertyMayMovePixels);
+TEST_P(AnimationCompositorAnimationsTest,
+       FilterAnimationFromZeroBlurAndOpacity) {
+  EXPECT_EQ(CheckFilterAnimation("from { filter: blur(0px) opacity(0.5) } "
+                                 "to { filter: none }",
+                                 ""),
+            CompositorAnimations::kNoFailure);
+}
+
+TEST_P(AnimationCompositorAnimationsTest,
+       FilterAnimationFromZeroAndNonZeroBlur) {
+  EXPECT_EQ(CheckFilterAnimation("from { filter: blur(0px) blur(2px) } "
+                                 "to { filter: none }",
+                                 ""),
+            CompositorAnimations::kFilterRelatedPropertyMayMovePixels);
+}
+
+TEST_P(AnimationCompositorAnimationsTest, FilterAnimationFromZeroBlurToBlur) {
+  EXPECT_EQ(CheckFilterAnimation("from { filter: blur(0px) } "
+                                 "to { filter: blur(2px) }",
+                                 ""),
+            CompositorAnimations::kFilterRelatedPropertyMayMovePixels);
+}
+
+TEST_P(AnimationCompositorAnimationsTest,
+       FilterAnimationFromZeroBlurKillSwitch) {
+  ScopedZeroBlurFilterDoesNotMovePixelsForTest disabled(false);
+  EXPECT_EQ(CheckFilterAnimation("from { filter: blur(0px) } "
+                                 "to { filter: none }",
+                                 ""),
+            CompositorAnimations::kFilterRelatedPropertyMayMovePixels);
 }
 
 TEST_P(AnimationCompositorAnimationsTest,

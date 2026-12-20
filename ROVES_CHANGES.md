@@ -768,7 +768,7 @@ and P99 28-41 ms for the Roves CEF, P95 34-40 ms and P99 53-84 ms for the
 official one, with more frames delivered (3591-3728 against 2744-3131). The
 CPU regression is gone.
 
-## 15. Zero blur and zero drop shadow animate on the compositor (2026-12-10)
+## 15. Zero blur animates on the compositor (2026-12-10, revised 2026-12-20)
 
 Problem: in visual-novel-template the settings dialog's opening animation (100 ms,
 tw-animate-css `enter` keyframes as used by shadcn/ui) is not seen at its first opening.
@@ -785,37 +785,34 @@ Chromium trace of that opening (Roves CEF `roves-package-chrome-windows-24`, col
   animation ran on the compositor (cc starts it when its layer activates) for its full
   100 ms, while the main thread was still busy.
 
-Change (`third_party/blink/renderer/core/animation/compositor_animations.cc`): the filter
-check uses `FilterOperationsMovePixels`, which treats a blur whose standard deviation is zero
-on both axes and a drop shadow with zero offset, blur and spread as not moving pixels; every
-other operation keeps `FilterOperation::MovesPixels()`. `MovesPixels()` itself is unchanged
-(layout and paint keep using it). Test:
-`AnimationCompositorAnimationsTest.CanStartElementOnCompositorEffectFilterWithZeroBlur`
-(`blur(0px)` → `none` and `drop-shadow(0px 0px 0px black)` → `none` composite; `blur(0px)` →
-`blur(2px)` still fails with `kFilterRelatedPropertyMayMovePixels`). No web API changes; to be
-proposed upstream. Verified in `roves-package-chrome-windows-30` (roves.16): the original
-keyframes animate on the compositor at the first open, 7-8 frames in 100 ms (see change 16).
+Change, as revised by the upstream review (roves.17, same code as patchset 4 of the CL below):
 
-Upstream (checked 2026-12-11): Chromium `main` still has the same check
-(`FilterOperations::HasFilterThatMovesPixels()` in `compositor_animations.cc`, and
-`BlurFilterOperation`/`DropShadowFilterOperation::MovesPixels()` return `true` unconditionally
-in `core/style/filter_operation.h`); issue https://issues.chromium.org/issues/595842466 (2026-12-11), CL
-https://chromium-review.googlesource.com/c/chromium/src/+/8962410 (2026-12-12, in review). Chromium takes changes as Gerrit
-CLs (chromium-review.googlesource.com, Google account and CLA of the submitter), not GitHub
-pull requests. Draft:
+- `BlurFilterOperation::MovesPixels()` (`third_party/blink/renderer/core/style/filter_operation.cc`)
+  returns false when the standard deviation is zero on both axes (a `calc()` deviation still
+  counts as moving pixels), behind the stable runtime flag `ZeroBlurFilterDoesNotMovePixels`
+  (kill switch). Layout and paint see the same answer, which is correct: a zero blur leaves
+  every pixel where it is.
+- `cc::FilterOperations::HasFilterThatMovesPixels()` returns false for a zero `BLUR`.
+- `cc::FilterOperations::Blend()` interpolates lists whose functions do not match discretely,
+  switching at 50% (spec and main thread), instead of jumping to the end value.
+- Drop shadows are no longer included. The roves.15/roves.16 version also treated a zero
+  `drop-shadow()` as not moving pixels and kept a local helper in `compositor_animations.cc`;
+  the review rejected that because the compositor draws the shadow with the wrong colour
+  (`currentColor` becomes black) and blends it in sRGB instead of Oklab.
 
-- Issue (issues.chromium.org, component Blink>Animation): "CSS filter animations from
-  `blur(0)` or a zero `drop-shadow()` are never composited". Steps: a 100 ms `@keyframes` from
-  `opacity:0; transform:scale(.95); filter:blur(0)` (the tw-animate-css `enter` keyframes used
-  by shadcn/ui dialogs) on an element inserted by a click that keeps the main thread busy for
-  200 ms; expected: the animation runs on the compositor like the same keyframes without
-  `filter`; actual: `compositeFailed` 4096 (`kFilterRelatedPropertyMayMovePixels`) and the
-  animation has ended before the first frame that shows the element.
-- CL title: "[animations] Composite filter animations whose blur and drop-shadow are zero".
-  Body: zero-radius blur and drop shadows with zero offset, blur and spread do not move pixels,
-  so they need not block compositing; `MovesPixels()` is left unchanged for layout and paint.
-  Test: `AnimationCompositorAnimationsTest.CanStartElementOnCompositorEffectFilterWithZeroBlur`.
-  A WPT is not needed (no web-exposed change beyond timing).
+Tests: `AnimationCompositorAnimationsTest.FilterAnimation*` (separate tests with exact failure
+masks: `blur(0px)` to `none`, implicit end keyframe on `filter: none` and on `blur(5px)`,
+`blur()`, `blur(0px) opacity(0.5)`, `blur(0px) blur(2px)`, `blur(0px)` to `blur(2px)`, kill
+switch), `FilterOperationsTest.ZeroBlurDoesNotMovePixels` (Blink),
+`FilterOperationsTest.HasFilterThatMovesPixelsZeroBlur` and the updated
+`FilterOperationsTest.BlendNonMatchingSequences` (cc). No web API changes. The roves.16 code was
+verified in `roves-package-chrome-windows-30`: the original keyframes animate on the compositor
+at the first open, 7-8 frames in 100 ms (see change 16).
+
+Upstream: issue https://issues.chromium.org/issues/595842466 (2026-12-11), CL
+https://chromium-review.googlesource.com/c/chromium/src/+/8962410 (patchset 4 uploaded
+2026-12-20 with the review fixes, in review). When it lands, compare it with this change and
+take the landed version.
 
 Remaining after this change (same trace, composited animation): the GPU process waits 25-45 ms
 in `CommandBuffer::addRenderPass` for pipelines compiled on first use, so 4-6 frames are drawn
@@ -865,6 +862,53 @@ with the original keyframes):
 - Caveat: the GPU driver's own shader cache (outside the Roves cache) was warm after the
   earlier runs, which shortens on-demand compiles; the change 15 trace with injected keyframes
   (43-76 ms gaps) was taken earlier in the day.
+
+## 17. macOS framework ships the resource packs again (2026-12-12)
+
+The Roves dry run 48996649648 failed in `CefInitialize` (no en-US locale):
+the macOS package built at `154.0.8037.98-roves.16` (macos-40 objects) had
+`icudtl.dat`, the V8 context snapshot and `gpu_shader_cache.bin` in the
+framework's `Resources`, but no `.pak` and no `<locale>.lproj`.
+
+Cause (CEF fork, `BUILD.gn`): CEF commit 319983b23 moved
+`//chrome:packed_resources` from `deps` to `data_deps` of `libcef_static`
+so that CEF's objects stop waiting for the repacks (the sharded build ran out
+of time). On macOS `chrome_paks("packed_resources")` sets
+`copy_data_to_bundle = true` (`chrome/BUILD.gn`), so every pak and
+`<locale>.lproj/locale.pak` is a `bundle_data` target (`tools/grit/repack.gni`,
+`chrome/chrome_paks.gni`). GN collects `bundle_data` for a `create_bundle`
+only through `deps`/`public_deps`, never through `data_deps`. Pinned
+comparison: Chrome reaches them through `chrome_framework_resources`
+(`public_deps`) and `chrome_dll` (`public_deps` plus `data_deps`); upstream
+CEF 8037 through its `deps` entry on `libcef_static`. Windows and Linux use
+`mark_as_data`, which `data_deps` carries, so only macOS lost them.
+
+Fix (CEF only, macOS only): `cef_framework` lists `//chrome:packed_resources`
+in `bundle_deps` (except in a `roves_compile_only` build). The
+`mac_framework_bundle` template passes `bundle_deps` only to the
+`create_bundle` step, not to the framework's shared library, so no object of
+the framework or of `libcef_static` waits for the repacks. No source, API,
+library or Windows/Linux change; the compiled object set is unchanged (the
+paks were already in the graph through `data_deps`).
+
+Check: CEF `roves/build.py` now fails a macOS package whose staged framework
+(the cef-rs layout that is archived) lacks `icudtl.dat`, `resources.pak`,
+`chrome_100_percent.pak`, `chrome_200_percent.pak` or `en.lproj/locale.pak`
+(macOS names en-US `en`: `locales_as_apple_outputs` in
+`build/config/locales.gni`, `ui/base/resource/resource_bundle_mac.mm`).
+Checked locally only: the checker on a complete and an incomplete fake
+framework (passes; fails listing the four missing files) and `py_compile`;
+`gn gen` for macOS needs a Mac.
+
+To verify on CI: a macOS package run (`roves/package-macos`), or, while the
+macos-40 objects are still kept (3 days) and that run used the same CEF GN
+args and Chromium tag, a relink (`roves/package-relink-macos-<run id>`): the
+change touches no compile step, so those objects stay valid. Expected: the
+link job passes the new framework check, the framework's `Resources` holds
+the paks and one `<locale>.lproj` per locale, and the Roves dry run gets past
+`CefInitialize`. Windows and Linux packages are unchanged.
+
+CEF CI run [49001723007](https://github.com/DRincs-Productions/cef/actions/runs/49001723007) re-linked the macos-40 objects successfully and published macos-41. Its downloaded archive matched SHA256SUMS.txt and contained all four required resource packs, including the English locale. The Roves three-platform dry run checks player startup with this package.
 
 ## Next candidates (not done yet)
 

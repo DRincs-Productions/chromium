@@ -333,7 +333,7 @@ class CORE_EXPORT BlurFilterOperation : public FilterOperation {
   }
 
   bool AffectsOpacity() const override { return true; }
-  bool MovesPixels() const override { return true; }
+  bool MovesPixels() const override;
   gfx::RectF MapRect(const gfx::RectF&) const override;
 
   String DebugString() const override { return "<blur>"; }
