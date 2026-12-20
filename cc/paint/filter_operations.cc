@@ -93,7 +93,9 @@ bool FilterOperations::HasFilterThatMovesPixels() const {
     switch (op.type()) {
       case FilterOperation::BLUR:
         // A zero blur leaves every pixel where it is.
-        if (op.amount() != 0) {
+        if (op.amount() != 0 ||
+            !base::FeatureList::IsEnabled(
+                features::kZeroBlurFilterDoesNotMovePixels)) {
           return true;
         }
         break;
@@ -187,6 +189,10 @@ FilterOperations FilterOperations::Blend(const FilterOperations& from,
   // https://drafts.fxtf.org/filter-effects/#interpolation-of-filters
   for (size_t i = 0; i < shorter_size; i++) {
     if (from.at(i).type() != at(i).type()) {
+      if (!base::FeatureList::IsEnabled(
+              features::kZeroBlurFilterDoesNotMovePixels)) {
+        return *this;
+      }
       return progress < 0.5 ? from : *this;
     }
   }

@@ -327,6 +327,12 @@ CC_BASE_EXPORT BASE_DECLARE_FEATURE(kVizHitTestRoundedCorners);
 // alignment offsets for snapshot textures.
 CC_BASE_EXPORT BASE_DECLARE_FEATURE(kViewTransitionsNewRoundingChange);
 
+// Kill switch for https://crbug.com/595842466. When enabled, a zero blur does
+// not count as moving pixels, so filter animations from or to blur(0) can be
+// composited, and filter lists whose functions do not match blend discretely.
+// Matches the ZeroBlurFilterDoesNotMovePixels Blink runtime feature.
+CC_BASE_EXPORT BASE_DECLARE_FEATURE(kZeroBlurFilterDoesNotMovePixels);
+
 }  // namespace features
 
 #endif  // CC_BASE_FEATURES_H_

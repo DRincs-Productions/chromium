@@ -949,6 +949,23 @@ TEST(FilterOperationsTest, HasFilterThatMovesPixelsZeroBlur) {
   EXPECT_TRUE(filters.HasFilterThatMovesPixels());
 }
 
+TEST(FilterOperationsTest, ZeroBlurFilterDoesNotMovePixelsKillSwitch) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kZeroBlurFilterDoesNotMovePixels);
+
+  FilterOperations filters;
+  filters.Append(FilterOperation::CreateBlurFilter(0.f));
+  EXPECT_TRUE(filters.HasFilterThatMovesPixels());
+
+  // Non-matching lists jump to the end value, as before.
+  FilterOperations from;
+  FilterOperations to;
+  from.Append(FilterOperation::CreateSaturateFilter(3.f));
+  to.Append(FilterOperation::CreateHueRotateFilter(0.5f));
+  EXPECT_EQ(to, to.Blend(from, 0.25));
+}
+
 // Tests blending non-empty sequences of different sizes.
 TEST(FilterOperationsTest, BlendRaggedSequences) {
   FilterOperations from;

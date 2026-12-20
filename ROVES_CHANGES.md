@@ -785,7 +785,7 @@ Chromium trace of that opening (Roves CEF `roves-package-chrome-windows-24`, col
   animation ran on the compositor (cc starts it when its layer activates) for its full
   100 ms, while the main thread was still busy.
 
-Change, as revised by the upstream review (roves.17, same code as patchset 4 of the CL below):
+Change, as revised by the upstream review (roves.17 has patchset 4 of the CL below; the branch after it has patchset 5):
 
 - `BlurFilterOperation::MovesPixels()` (`third_party/blink/renderer/core/style/filter_operation.cc`)
   returns false when the standard deviation is zero on both axes (a `calc()` deviation still
@@ -795,6 +795,10 @@ Change, as revised by the upstream review (roves.17, same code as patchset 4 of 
 - `cc::FilterOperations::HasFilterThatMovesPixels()` returns false for a zero `BLUR`.
 - `cc::FilterOperations::Blend()` interpolates lists whose functions do not match discretely,
   switching at 50% (spec and main thread), instead of jumping to the end value.
+- Both cc changes sit behind the cc feature `kZeroBlurFilterDoesNotMovePixels`
+  (`cc/base/features.h`, enabled by default; patchset 5, after review). The tag
+  `154.0.8037.98-roves.17` does not have this guard yet; the behaviour with the feature
+  enabled is the same, so its packages stay valid. The next tag includes it.
 - Drop shadows are no longer included. The roves.15/roves.16 version also treated a zero
   `drop-shadow()` as not moving pixels and kept a local helper in `compositor_animations.cc`;
   the review rejected that because the compositor draws the shadow with the wrong colour
@@ -804,14 +808,15 @@ Tests: `AnimationCompositorAnimationsTest.FilterAnimation*` (separate tests with
 masks: `blur(0px)` to `none`, implicit end keyframe on `filter: none` and on `blur(5px)`,
 `blur()`, `blur(0px) opacity(0.5)`, `blur(0px) blur(2px)`, `blur(0px)` to `blur(2px)`, kill
 switch), `FilterOperationsTest.ZeroBlurDoesNotMovePixels` (Blink),
-`FilterOperationsTest.HasFilterThatMovesPixelsZeroBlur` and the updated
+`FilterOperationsTest.HasFilterThatMovesPixelsZeroBlur`,
+`FilterOperationsTest.ZeroBlurFilterDoesNotMovePixelsKillSwitch` and the updated
 `FilterOperationsTest.BlendNonMatchingSequences` (cc). No web API changes. The roves.16 code was
 verified in `roves-package-chrome-windows-30`: the original keyframes animate on the compositor
 at the first open, 7-8 frames in 100 ms (see change 16).
 
 Upstream: issue https://issues.chromium.org/issues/595842466 (2026-12-11), CL
-https://chromium-review.googlesource.com/c/chromium/src/+/8962410 (patchset 4 uploaded
-2026-12-20 with the review fixes, in review). When it lands, compare it with this change and
+https://chromium-review.googlesource.com/c/chromium/src/+/8962410 (patchsets 4 and 5
+uploaded 2026-12-20 with the review fixes, in review). When it lands, compare it with this change and
 take the landed version.
 
 Remaining after this change (same trace, composited animation): the GPU process waits 25-45 ms
