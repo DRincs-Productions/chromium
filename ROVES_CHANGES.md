@@ -915,6 +915,25 @@ the paks and one `<locale>.lproj` per locale, and the Roves dry run gets past
 
 CEF CI run [49001723007](https://github.com/DRincs-Productions/cef/actions/runs/49001723007) re-linked the macos-40 objects successfully and published macos-41. Its downloaded archive matched SHA256SUMS.txt and contained all four required resource packs, including the English locale. The Roves three-platform dry run checks player startup with this package.
 
+## 18. Even external begin frames (2026-12-23, CEF only)
+
+CEF 154's `SendExternalBeginFrame` stamps each frame with the time the request
+reaches the UI thread and always reports a 60 Hz interval. With the Roves
+player pacing the page from its swap chain, `requestAnimationFrame` timestamps
+ranged over 13.4-21.7 ms at 60 Hz (p1-p99).
+
+Fix (CEF commit `4a077fd4e`, `render_widget_host_view_osr.{h,cc}`): the
+interval comes from `windowless_frame_rate`; the frame time keeps the display's
+cadence and follows lateness slowly; the capturer's minimum period is half an
+interval, so jitter drops no frame. `--roves-begin-frame-deadline=<0..100>`
+(default 0, upstream behaviour) lets Viz wait for the page's new frame.
+
+Package `roves-package-chrome-windows-45` re-linked the objects of run
+50653110832 with the seven OSR objects compiled again (run 51359972873).
+Measured on a GTX 1050 at 60 Hz: 16.2-16.9 ms. The deadline at 66% lost as many
+frames as at 0, so it stays off. macOS and Linux players do not use external
+begin frames.
+
 ## Next candidates (not done yet)
 
 - GN args (in the CEF repository, `tools/gn_args.py`): printing/print preview,
