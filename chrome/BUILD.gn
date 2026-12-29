@@ -1742,7 +1742,7 @@ if (!is_android) {
     if (is_mac) {
       output_dir = "$root_gen_dir/repack"
       copy_data_to_bundle = true
-    } else if (roves_content_bootstrap) {
+    } else if (defined(roves_content_bootstrap) && roves_content_bootstrap) {
       # Roves: not shipped; //cef:roves_paks writes the files of these names.
       output_dir = "$root_gen_dir/repack"
     } else {

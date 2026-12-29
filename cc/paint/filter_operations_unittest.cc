@@ -952,7 +952,7 @@ TEST(FilterOperationsTest, HasFilterThatMovesPixelsZeroBlur) {
 TEST(FilterOperationsTest, ZeroBlurFilterDoesNotMovePixelsKillSwitch) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(
-      features::kZeroBlurFilterDoesNotMovePixels);
+      features::kCcZeroBlurFilterDoesNotMovePixels);
 
   FilterOperations filters;
   filters.Append(FilterOperation::CreateBlurFilter(0.f));

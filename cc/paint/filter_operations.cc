@@ -95,7 +95,7 @@ bool FilterOperations::HasFilterThatMovesPixels() const {
         // A zero blur leaves every pixel where it is.
         if (op.amount() != 0 ||
             !base::FeatureList::IsEnabled(
-                features::kZeroBlurFilterDoesNotMovePixels)) {
+                features::kCcZeroBlurFilterDoesNotMovePixels)) {
           return true;
         }
         break;
@@ -190,7 +190,7 @@ FilterOperations FilterOperations::Blend(const FilterOperations& from,
   for (size_t i = 0; i < shorter_size; i++) {
     if (from.at(i).type() != at(i).type()) {
       if (!base::FeatureList::IsEnabled(
-              features::kZeroBlurFilterDoesNotMovePixels)) {
+              features::kCcZeroBlurFilterDoesNotMovePixels)) {
         return *this;
       }
       return progress < 0.5 ? from : *this;

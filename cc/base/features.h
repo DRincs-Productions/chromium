@@ -330,8 +330,9 @@ CC_BASE_EXPORT BASE_DECLARE_FEATURE(kViewTransitionsNewRoundingChange);
 // Kill switch for https://crbug.com/595842466. When enabled, a zero blur does
 // not count as moving pixels, so filter animations from or to blur(0) can be
 // composited, and filter lists whose functions do not match blend discretely.
-// Matches the ZeroBlurFilterDoesNotMovePixels Blink runtime feature.
-CC_BASE_EXPORT BASE_DECLARE_FEATURE(kZeroBlurFilterDoesNotMovePixels);
+// Counterpart of the ZeroBlurFilterDoesNotMovePixels Blink runtime feature.
+// Features are extern "C", so the name differs from the one Blink generates.
+CC_BASE_EXPORT BASE_DECLARE_FEATURE(kCcZeroBlurFilterDoesNotMovePixels);
 
 }  // namespace features
 

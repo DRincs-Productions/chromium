@@ -805,10 +805,15 @@ Change, as revised by the upstream review (roves.17 has patchset 4 of the CL bel
 - `cc::FilterOperations::HasFilterThatMovesPixels()` returns false for a zero `BLUR`.
 - `cc::FilterOperations::Blend()` interpolates lists whose functions do not match discretely,
   switching at 50% (spec and main thread), instead of jumping to the end value.
-- Both cc changes sit behind the cc feature `kZeroBlurFilterDoesNotMovePixels`
+- Both cc changes sit behind the cc feature `kCcZeroBlurFilterDoesNotMovePixels`
   (`cc/base/features.h`, enabled by default; patchset 5, after review). The tag
   `154.0.8037.98-roves.17` does not have this guard yet; the behaviour with the feature
   enabled is the same, so its packages stay valid. The next tag includes it.
+- roves.18 and roves.19 do not link: they named the cc feature `kZeroBlurFilterDoesNotMovePixels`,
+  like the feature Blink generates from its runtime flag, and `BASE_DECLARE_FEATURE` is
+  `extern "C"`, so the namespaces do not separate them (`duplicate symbol` in
+  `v8_context_snapshot_generator`, CEF run 52544267096). roves.20 has the `Cc` name. Patchset 5
+  of the CL below has the same clash and needs the same rename.
 - Drop shadows are no longer included. The roves.15/roves.16 version also treated a zero
   `drop-shadow()` as not moving pixels and kept a local helper in `compositor_animations.cc`;
   the review rejected that because the compositor draws the shadow with the wrong colour
