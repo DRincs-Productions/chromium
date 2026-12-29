@@ -934,6 +934,22 @@ Measured on a GTX 1050 at 60 Hz: 16.2-16.9 ms. The deadline at 66% lost as many
 frames as at 0, so it stays off. macOS and Linux players do not use external
 begin frames.
 
+## 19. GPU choice with the GPU code in the main process (2026-12-29)
+
+With `--in-process-gpu` (the Roves player with Steam, whose overlay draws in the swap chains of
+the game's process) `GpuInit::InitializeInProcess()` computes the driver workarounds but never
+calls `SetupGLDisplayManagerEGL()`, which only `InitializeAndStartSandbox()` does. ANGLE, and
+Graphite's Dawn device that follows ANGLE's adapter, then stay on the adapter Windows lists
+first, on laptops often the integrated one, and `force_high_performance_gpu` has no effect.
+
+Change (`gpu/ipc/service/gpu_init.cc`, Windows only): the same call, at the same point of the
+sequence. With one GPU it selects that GPU, as in the GPU process. The player passes
+`force_high_performance_gpu`, the workaround's own name: Chromium copies it to the GPU process
+and reads it in process too (`--force-high-performance-gpu` is only translated for the GPU
+process).
+
+Not verified on a computer with two GPUs yet.
+
 ## Next candidates (not done yet)
 
 - GN args (in the CEF repository, `tools/gn_args.py`): printing/print preview,

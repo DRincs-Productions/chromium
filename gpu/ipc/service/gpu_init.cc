@@ -1097,6 +1097,10 @@ void GpuInit::InitializeInProcess(base::CommandLine* command_line,
     InitializeSwitchableGPUs(
         gpu_feature_info_.enabled_gpu_driver_bug_workarounds);
   }
+#if BUILDFLAG(IS_WIN)
+  // Roves: choose the GPU as InitializeAndStartSandbox() does.
+  SetupGLDisplayManagerEGL(gpu_info_, gpu_feature_info_);
+#endif  // BUILDFLAG(IS_WIN)
 #endif  // !BUILDFLAG(IS_CASTOS) && !BUILDFLAG(IS_CAST_ANDROID)
 
   gl::GLDisplay* gl_display = nullptr;
