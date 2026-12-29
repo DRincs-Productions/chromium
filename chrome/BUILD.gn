@@ -15,6 +15,7 @@ import("//build/config/win/console_app.gni")
 import("//build/config/win/manifest.gni")
 import("//build/private_code_test/private_code_test.gni")
 import("//build/toolchain/toolchain.gni")
+import("//cef/libcef/features/features.gni")
 import("//chrome/browser/buildflags.gni")
 import("//chrome/chrome_paks.gni")
 import("//chrome/common/features.gni")
@@ -1741,6 +1742,9 @@ if (!is_android) {
     if (is_mac) {
       output_dir = "$root_gen_dir/repack"
       copy_data_to_bundle = true
+    } else if (roves_content_bootstrap) {
+      # Roves: not shipped; //cef:roves_paks writes the files of these names.
+      output_dir = "$root_gen_dir/repack"
     } else {
       output_dir = root_out_dir
       mark_as_data = true

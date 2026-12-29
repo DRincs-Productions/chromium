@@ -679,6 +679,16 @@ until the player tests pass.
   (not used by the Roves MCP bridge), and the player test against the built
   CEF (`CEF_PATH`).
 
+- **Resource packs (2026-12-29).** `//cef:roves_paks` (CEF `BUILD.gn`) writes
+  `resources.pak`, `chrome_100_percent.pak`, `chrome_200_percent.pak` and
+  `locales/` with only the resources of content, Blink, ui, Views and CEF:
+  Headless' two lists plus the 200% images, Views, the locales and the
+  DevTools overlay. The file names stay Chrome's, so `make_distrib.py`,
+  cef-rs and the loader do not change. GN still parses
+  `//chrome:packed_resources` and refuses two targets with one output, so
+  with `roves_content_bootstrap` that target, not built, writes under `gen/`
+  (`chrome/BUILD.gn`, the only Chromium change).
+
 ## 12. Field trial testing config off in every build (2026-12-08)
 
 The first sharded package (`cef_binary_154.0.34+roves.9`, Chrome variant)
