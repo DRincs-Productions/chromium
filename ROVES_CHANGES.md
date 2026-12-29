@@ -688,6 +688,10 @@ until the player tests pass.
   `//chrome:packed_resources` and refuses two targets with one output, so
   with `roves_content_bootstrap` that target, not built, writes under `gen/`
   (`chrome/BUILD.gn`, the only Chromium change).
+- **First link (2026-12-29, CEF run 52599245763).** Two undefined symbols. `headless_browser`
+  used `kDefaultProfileName`, defined in `headless_shell_lib`: the definition moves to
+  `headless_browser_impl.cc`, whose header declares it. CEF's `main_runner.cc` no longer calls
+  Chrome's `IsNormalResultCode()` in this build (`//chrome/common:common_lib`).
 
 ## 12. Field trial testing config off in every build (2026-12-08)
 

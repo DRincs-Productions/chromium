@@ -61,6 +61,9 @@
 
 namespace headless {
 
+const base::FilePath::CharType kDefaultProfileName[] =
+    FILE_PATH_LITERAL("Default");
+
 namespace {
 
 // Product name for building the default user agent string.

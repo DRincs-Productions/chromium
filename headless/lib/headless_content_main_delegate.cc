@@ -88,9 +88,6 @@
 
 namespace headless {
 
-const base::FilePath::CharType kDefaultProfileName[] =
-    FILE_PATH_LITERAL("Default");
-
 namespace {
 
 HeadlessContentMainDelegate* g_current_headless_content_main_delegate = nullptr;
