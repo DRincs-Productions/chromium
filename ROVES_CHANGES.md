@@ -692,6 +692,11 @@ until the player tests pass.
   used `kDefaultProfileName`, defined in `headless_shell_lib`: the definition moves to
   `headless_browser_impl.cc`, whose header declares it. CEF's `main_runner.cc` no longer calls
   Chrome's `IsNormalResultCode()` in this build (`//chrome/common:common_lib`).
+- **First run (2026-12-30, `roves-package-content-windows-50`).** The Roves player v0.10.4 plays
+  visual-novel-template on it: `libcef.dll` 227 MB instead of 301, one process and 34 MB less.
+  A web feature page gives the same results as the Chrome bootstrap, except the system theme,
+  ClearType, the language list and the pointer and keyboard locks (fixed in CEF `5aff0e3a7`) and
+  Chrome's default fonts per script (open). Numbers: Roves `docs/ROVES_PERFORMANCE.md`.
 
 ## 12. Field trial testing config off in every build (2026-12-08)
 
