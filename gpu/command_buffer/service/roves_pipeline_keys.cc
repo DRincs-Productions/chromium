@@ -347,6 +347,30 @@ void WriteEntry(std::vector<uint8_t> entry) {
   }
 }
 
+// Appends a key to the record file, once. Called from any thread.
+bool RecordKey(base::span<const uint8_t> key) {
+  State& state = GetState();
+  base::AutoLock lock(state.record_lock);
+  if (!state.recording ||
+      !state.recorded.emplace(key.begin(), key.end()).second) {
+    return false;
+  }
+  // One write per key, so a killed process leaves at most one partial key,
+  // which the next read drops.
+  std::vector<uint8_t> entry;
+  const auto size = base::U32ToLittleEndian(static_cast<uint32_t>(key.size()));
+  entry.insert(entry.end(), size.begin(), size.end());
+  entry.insert(entry.end(), key.begin(), key.end());
+  if (!state.writer) {
+    state.writer = base::ThreadPool::CreateSequencedTaskRunner(
+        {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+         base::TaskShutdownBehavior::BLOCK_SHUTDOWN});
+  }
+  state.writer->PostTask(FROM_HERE,
+                         base::BindOnce(&WriteEntry, std::move(entry)));
+  return true;
+}
+
 // Graphite calls this from any thread that creates a pipeline.
 void OnPipelineCacheOp(
     skgpu::graphite::ContextOptions::PipelineCallbackContext,
@@ -363,26 +387,9 @@ void OnPipelineCacheOp(
   // SAFETY: SkData owns size() bytes at bytes().
   const base::span<const uint8_t> key = UNSAFE_BUFFERS(
       base::span<const uint8_t>(pipeline_data->bytes(), pipeline_data->size()));
-  State& state = GetState();
-  base::AutoLock lock(state.record_lock);
-  if (!state.recording ||
-      !state.recorded.emplace(key.begin(), key.end()).second) {
-    return;
+  if (RecordKey(key)) {
+    VLOG(1) << "Roves: recorded Graphite pipeline " << label;
   }
-  // One write per key, so a killed process leaves at most one partial key,
-  // which the next read drops.
-  std::vector<uint8_t> entry;
-  const auto size = base::U32ToLittleEndian(static_cast<uint32_t>(key.size()));
-  entry.insert(entry.end(), size.begin(), size.end());
-  entry.insert(entry.end(), key.begin(), key.end());
-  if (!state.writer) {
-    state.writer = base::ThreadPool::CreateSequencedTaskRunner(
-        {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
-         base::TaskShutdownBehavior::BLOCK_SHUTDOWN});
-  }
-  state.writer->PostTask(FROM_HERE,
-                         base::BindOnce(&WriteEntry, std::move(entry)));
-  VLOG(1) << "Roves: recorded Graphite pipeline " << label;
 }
 
 class Progress : public base::RefCountedThreadSafe<Progress> {
@@ -455,6 +462,8 @@ void PrecompileShare(
     if (precompile_context->precompile(
             SkData::MakeWithCopy(key.data(), key.size()))) {
       ++compiled;
+      // Same file for both switches: keep the key for the next launch.
+      RecordKey(key);
     }
   }
   progress->TaskDone(compiled);
@@ -472,7 +481,7 @@ void PipelineKeysPreSandboxStartup(const base::CommandLine& command_line) {
     std::optional<Keys> keys = ReadKeys(precompile_path);
     if (keys) {
       state.to_precompile = std::move(*keys);
-    } else {
+    } else if (base::PathExists(precompile_path)) {
       LOG(ERROR) << "Roves: no Graphite pipeline keys in "
                  << precompile_path.value();
     }
@@ -495,10 +504,16 @@ void PipelineKeysPreSandboxStartup(const base::CommandLine& command_line) {
     return;
   }
   // Rewrite the file with its valid keys, then append the new ones: this drops
-  // a key cut short by a killed process. The GPU process opens the file
-  // before its sandbox starts, but on Windows it already runs at low
-  // integrity, so recording also needs --disable-gpu-sandbox.
-  Keys existing = ReadKeys(record_path).value_or(Keys());
+  // a key cut short by a killed process. On Windows the GPU process already
+  // runs at low integrity here, so the browser allows this one file in the
+  // sandbox policy (content/browser/gpu/gpu_process_host.cc).
+  // When the same file is also precompiled it starts empty and each key comes
+  // back once it compiled: keys of another Skia version go away, and a key that
+  // crashed the process is not there at the next start.
+  Keys existing;
+  if (record_path != precompile_path) {
+    existing = ReadKeys(record_path).value_or(Keys());
+  }
   base::File file(record_path,
                   base::File::FLAG_CREATE_ALWAYS | base::File::FLAG_WRITE);
   bool ok = file.IsValid() && file.WriteAtCurrentPosAndCheck(Header());

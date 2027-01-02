@@ -974,6 +974,24 @@ process).
 
 Not verified on a computer with two GPUs yet.
 
+## 20. Pipeline keys recorded inside the sandbox (2027-01-02)
+
+Change 6 needed `--disable-gpu-sandbox` to record, so only developers could use it. Now the
+browser allows the file of `--roves-record-pipeline-keys` in the GPU process's sandbox policy
+(Windows; that one absolute path, nothing else), and `GpuInit::InitializeInProcess()` opens the
+files too, for `--in-process-gpu`. The two switches may name the same file: it starts empty, and
+each key is written back after it compiled. Keys of another Skia version disappear by themselves,
+and a key that crashed the process is not read again.
+
+Why: with the shader caches on disk the player still lost about 100 ms at the first open of a
+blurred dialog. The page was idle (long animation frames: 0 ms of blocking time); the frame waited
+for pipelines. Packaged visual novel, GTX 1050, 4 alternated launches with the keys of one earlier
+launch (2 KB): opening 33 ms in every launch and nothing at closing, against 33-100 ms and 50 ms
+without.
+
+Files: `gpu/command_buffer/service/roves_pipeline_keys.{h,cc}`, `gpu/ipc/service/gpu_init.cc`,
+`content/browser/gpu/gpu_process_host.cc`.
+
 ## Next candidates (not done yet)
 
 - GN args (in the CEF repository, `tools/gn_args.py`): printing/print preview,

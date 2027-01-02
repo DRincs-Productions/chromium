@@ -1033,6 +1033,9 @@ void GpuInit::InitializeInProcess(base::CommandLine* command_line,
   gpu_preferences_ = gpu_preferences;
   init_successful_ = true;
 
+  // Roves: as in InitializeAndStartSandbox(); there is no sandbox here.
+  roves::PipelineKeysPreSandboxStartup(*command_line);
+
 #if BUILDFLAG(IS_ANDROID)
   DCHECK(!EnableSwiftShaderIfNeeded(
       command_line, gpu_feature_info_,

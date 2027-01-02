@@ -460,6 +460,16 @@ class GpuSandboxedProcessLauncherDelegate
     // Block this DLL even if it is not loaded by the browser process.
     config->AddDllToUnload(L"cmsetac.dll");
 
+    // Roves: the one file where the GPU process records its Graphite pipeline
+    // keys (gpu/command_buffer/service/roves_pipeline_keys.h).
+    const base::FilePath keys_path =
+        cmd_line_.GetSwitchValuePath(switches::kRovesRecordPipelineKeys);
+    if (keys_path.IsAbsolute() &&
+        config->AllowFileAccess(sandbox::FileSemantics::kAllowAny,
+                                keys_path.value()) != sandbox::SBOX_ALL_OK) {
+      LOG(WARNING) << "Roves: the GPU sandbox keeps the pipeline keys closed";
+    }
+
     return true;
   }
 #endif  // BUILDFLAG(IS_WIN)

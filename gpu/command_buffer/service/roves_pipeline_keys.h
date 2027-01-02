@@ -30,9 +30,11 @@ namespace roves {
 // named by --roves-precompile-paints (a JSON description of paints, draw types
 // and render passes for skgpu::graphite::Precompile, the API Chromium's
 // graphite_precompile.cc uses), and opens the file named by
-// --roves-record-pipeline-keys. Called once in the GPU process before its
-// sandbox starts (a sandboxed GPU process cannot open files). Without the
-// switches it does nothing.
+// --roves-record-pipeline-keys. Both switches may name the same file: then each
+// launch precompiles what the earlier ones drew. Called once in the GPU process
+// before its sandbox starts (a sandboxed GPU process cannot open files), or in
+// the browser process with --in-process-gpu. Without the switches it does
+// nothing.
 GPU_GLES2_EXPORT void PipelineKeysPreSandboxStartup(
     const base::CommandLine& command_line);
 
