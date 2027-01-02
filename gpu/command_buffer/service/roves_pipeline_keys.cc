@@ -64,6 +64,9 @@ constexpr int64_t kMaxFileSize = 32 * 1024 * 1024;
 constexpr size_t kMaxKeySize = 64 * 1024;
 // Precompilation runs beside the game's own startup; leave it some cores.
 constexpr size_t kMaxPrecompileTasks = 4;
+// The keys wait for the first screen, which draws with pipelines of its own:
+// compiled beside it they delayed its first paint by up to 400 ms.
+constexpr base::TimeDelta kKeysDelay = base::Seconds(2);
 
 using Key = std::vector<uint8_t>;
 using Keys = std::vector<Key>;
@@ -322,6 +325,8 @@ struct State {
   // Taken by the drawing threads: never held during file I/O.
   base::Lock record_lock;
   bool recording GUARDED_BY(record_lock) = false;
+  // The keys to precompile come from the record file itself.
+  bool same_file GUARDED_BY(record_lock) = false;
   // Keys already in the record file, to write each pipeline once.
   std::set<std::string> recorded GUARDED_BY(record_lock);
   // Writes run here, off the threads that draw.
@@ -347,6 +352,36 @@ void WriteEntry(std::vector<uint8_t> entry) {
   }
 }
 
+void ReplaceFile(std::vector<uint8_t> contents) {
+  State& state = GetState();
+  base::AutoLock lock(state.file_lock);
+  if (state.record_file.IsValid() &&
+      (!state.record_file.SetLength(0) ||
+       state.record_file.Seek(base::File::FROM_BEGIN, 0) != 0 ||
+       !state.record_file.WriteAtCurrentPosAndCheck(contents))) {
+    LOG(ERROR) << "Roves: cannot rewrite the Graphite pipeline keys, "
+                  "recording stops";
+    state.record_file.Close();
+  }
+}
+
+template <typename T>
+void AppendEntry(const T& key, std::vector<uint8_t>& out) {
+  const auto size = base::U32ToLittleEndian(static_cast<uint32_t>(key.size()));
+  out.insert(out.end(), size.begin(), size.end());
+  out.insert(out.end(), key.begin(), key.end());
+}
+
+void PostWrite(State& state, base::OnceClosure write)
+    EXCLUSIVE_LOCKS_REQUIRED(state.record_lock) {
+  if (!state.writer) {
+    state.writer = base::ThreadPool::CreateSequencedTaskRunner(
+        {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+         base::TaskShutdownBehavior::BLOCK_SHUTDOWN});
+  }
+  state.writer->PostTask(FROM_HERE, std::move(write));
+}
+
 // Appends a key to the record file, once. Called from any thread.
 bool RecordKey(base::span<const uint8_t> key) {
   State& state = GetState();
@@ -358,17 +393,29 @@ bool RecordKey(base::span<const uint8_t> key) {
   // One write per key, so a killed process leaves at most one partial key,
   // which the next read drops.
   std::vector<uint8_t> entry;
-  const auto size = base::U32ToLittleEndian(static_cast<uint32_t>(key.size()));
-  entry.insert(entry.end(), size.begin(), size.end());
-  entry.insert(entry.end(), key.begin(), key.end());
-  if (!state.writer) {
-    state.writer = base::ThreadPool::CreateSequencedTaskRunner(
-        {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
-         base::TaskShutdownBehavior::BLOCK_SHUTDOWN});
-  }
-  state.writer->PostTask(FROM_HERE,
-                         base::BindOnce(&WriteEntry, std::move(entry)));
+  AppendEntry(key, entry);
+  PostWrite(state, base::BindOnce(&WriteEntry, std::move(entry)));
   return true;
+}
+
+// Before `keys` are precompiled: when they come from the record file, takes
+// them out of it. Each one is recorded again once it compiled, so keys of
+// another Skia version go away, and a key that crashed the process is not
+// there at the next start.
+void TakeKeysOutOfFile(const Keys& keys) {
+  State& state = GetState();
+  base::AutoLock lock(state.record_lock);
+  if (!state.recording || !state.same_file) {
+    return;
+  }
+  for (const Key& key : keys) {
+    state.recorded.erase(std::string(key.begin(), key.end()));
+  }
+  std::vector<uint8_t> contents = Header();
+  for (const std::string& key : state.recorded) {
+    AppendEntry(key, contents);
+  }
+  PostWrite(state, base::BindOnce(&ReplaceFile, std::move(contents)));
 }
 
 // Graphite calls this from any thread that creates a pipeline.
@@ -448,17 +495,15 @@ void PrecompilePaintShare(
   progress->TaskDone(compiled);
 }
 
-// Task `index` of `tasks` precompiles every `tasks`-th key from `index`.
-void PrecompileShare(
+void PrecompileKeys(
     std::unique_ptr<skgpu::graphite::PrecompileContext> precompile_context,
-    scoped_refptr<base::RefCountedData<Keys>> keys,
-    size_t index,
-    size_t tasks,
-    scoped_refptr<Progress> progress) {
+    scoped_refptr<base::RefCountedData<Keys>> keys) {
   TRACE_EVENT("gpu", "roves::PrecompilePipelineKeys");
+  auto progress = base::MakeRefCounted<Progress>(1, keys->data.size(),
+                                                 "Graphite pipelines");
+  TakeKeysOutOfFile(keys->data);
   size_t compiled = 0;
-  for (size_t i = index; i < keys->data.size(); i += tasks) {
-    const Key& key = keys->data[i];
+  for (const Key& key : keys->data) {
     if (precompile_context->precompile(
             SkData::MakeWithCopy(key.data(), key.size()))) {
       ++compiled;
@@ -507,13 +552,7 @@ void PipelineKeysPreSandboxStartup(const base::CommandLine& command_line) {
   // a key cut short by a killed process. On Windows the GPU process already
   // runs at low integrity here, so the browser allows this one file in the
   // sandbox policy (content/browser/gpu/gpu_process_host.cc).
-  // When the same file is also precompiled it starts empty and each key comes
-  // back once it compiled: keys of another Skia version go away, and a key that
-  // crashed the process is not there at the next start.
-  Keys existing;
-  if (record_path != precompile_path) {
-    existing = ReadKeys(record_path).value_or(Keys());
-  }
+  Keys existing = ReadKeys(record_path).value_or(Keys());
   base::File file(record_path,
                   base::File::FLAG_CREATE_ALWAYS | base::File::FLAG_WRITE);
   bool ok = file.IsValid() && file.WriteAtCurrentPosAndCheck(Header());
@@ -542,6 +581,7 @@ void PipelineKeysPreSandboxStartup(const base::CommandLine& command_line) {
       state.recorded.emplace(key.begin(), key.end());
     }
     state.recording = true;
+    state.same_file = record_path == precompile_path;
   }
   LOG(INFO) << "Roves: recording Graphite pipeline keys to "
             << record_path.value() << " (" << existing.size()
@@ -567,22 +607,19 @@ void StartPipelineKeyPrecompilation(GraphiteSharedContext* context) {
       static_cast<size_t>(std::max(base::SysInfo::NumberOfProcessors(), 2));
   const size_t max_tasks =
       std::min(std::max<size_t>(processors / 2, 1), kMaxPrecompileTasks);
-  // The game is about to draw: precompile now, not when idle.
+  // The game is about to draw: precompile the paints now, not when idle.
   const base::TaskTraits traits = {base::TaskPriority::USER_VISIBLE,
                                    base::MayBlock(),
                                    base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN};
   if (!state.to_precompile.empty()) {
     auto keys = base::MakeRefCounted<base::RefCountedData<Keys>>(
         std::move(state.to_precompile));
-    const size_t tasks = std::min(max_tasks, keys->data.size());
-    auto progress = base::MakeRefCounted<Progress>(
-        tasks, keys->data.size(), "Graphite pipelines");
-    for (size_t index = 0; index < tasks; ++index) {
-      base::ThreadPool::PostTask(
-          FROM_HERE, traits,
-          base::BindOnce(&PrecompileShare, context->makePrecompileContext(),
-                         keys, index, tasks, progress));
-    }
+    // One task: the game is already drawing.
+    base::ThreadPool::PostDelayedTask(
+        FROM_HERE, traits,
+        base::BindOnce(&PrecompileKeys, context->makePrecompileContext(),
+                       keys),
+        kKeysDelay);
   }
   if (!state.paints_to_precompile.empty()) {
     auto cases = base::MakeRefCounted<base::RefCountedData<PaintCases>>(

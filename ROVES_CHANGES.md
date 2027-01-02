@@ -979,8 +979,8 @@ Not verified on a computer with two GPUs yet.
 Change 6 needed `--disable-gpu-sandbox` to record, so only developers could use it. Now the
 browser allows the file of `--roves-record-pipeline-keys` in the GPU process's sandbox policy
 (Windows; that one absolute path, nothing else), and `GpuInit::InitializeInProcess()` opens the
-files too, for `--in-process-gpu`. The two switches may name the same file: it starts empty, and
-each key is written back after it compiled. Keys of another Skia version disappear by themselves,
+files too, for `--in-process-gpu`. The two switches may name the same file: its keys
+are taken out of it when they start to compile, and each is written back after it compiled. Keys of another Skia version disappear by themselves,
 and a key that crashed the process is not read again.
 
 Why: with the shader caches on disk the player still lost about 100 ms at the first open of a
@@ -988,6 +988,11 @@ blurred dialog. The page was idle (long animation frames: 0 ms of blocking time)
 for pipelines. Packaged visual novel, GTX 1050, 4 alternated launches with the keys of one earlier
 launch (2 KB): opening 33 ms in every launch and nothing at closing, against 33-100 ms and 50 ms
 without.
+
+With the automatic recording (roves.22, 7 alternated launches after the first): opening 100 -> 33 ms,
+closing 50 -> 17 ms (medians), but the first contentful paint went from 448 to 532 ms, over 700 ms in
+3 launches of 7: the keys were compiled on 4 threads beside the first screen. Since roves.23 they wait
+2 seconds and use one thread.
 
 Files: `gpu/command_buffer/service/roves_pipeline_keys.{h,cc}`, `gpu/ipc/service/gpu_init.cc`,
 `content/browser/gpu/gpu_process_host.cc`.
